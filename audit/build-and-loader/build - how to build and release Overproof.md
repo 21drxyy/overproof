@@ -35,7 +35,7 @@ aliases: [how to build, build instructions, compile Overproof, build tools, prer
 The owner's CPU (Ryzen 5 5600G) supports AVX2, which the release build requires (`-C target-cpu=x86-64-v3`, `scripts/build-release.ps1:279`).
 
 ### 2. Every build and check command
-Run from `C:\Users\tyler\Documents\overproof` in PowerShell.
+Run from the repository root in PowerShell.
 - Quick runtime tests: `.\scripts\check.ps1 -Scope Runtime`
 - Launcher tests: `.\scripts\check.ps1 -Scope Launcher`
 - Everything CI runs: `.\scripts\check.ps1` (Full), plus `.\scripts\tests\build-release.ps1` and `node --test scripts/tests/issue-logs.test.mjs`

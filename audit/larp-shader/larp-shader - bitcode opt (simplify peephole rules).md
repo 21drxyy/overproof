@@ -144,7 +144,7 @@ None.
 - The function is ~1,130 lines in one `match`; adding a rule in the wrong arm silently never fires. Maintainability.
 
 ## How it could be improved
-1. **Count rule hits** behind a debug env var (one counter per rule, dumped once at exit). That would show which rules actually fire on GTA 6 shaders, so dead rules can be removed and missing patterns found. **[maintainability] [low-end]** Impact medium, effort small.
+1. **Count rule hits** behind a debug env var (one counter per rule, dumped once at exit). That would show which rules actually fire on the title's shaders, so dead rules can be removed and missing patterns found. **[maintainability] [low-end]** Impact medium, effort small.
 2. **Prove more indices uniform** so more `createHandleFromHeap` calls lose the non-uniform flag (feed `wave_uniformity_impl` results into `is_wave_uniform_handle_index`). Directly cuts GPU waterfall loops on texture-heavy shaders. **[low-end]** Impact high, effort medium.
 3. **Fold `(x*k1)*k2` and `x*k + y*k` for floats under fast_fp** (constant reassociation is missing for floats; only integer bit ops reassociate at `opt.rs:5149`). Small ALU win in lighting code. **[low-end]** Impact low, effort small.
 4. **Split `simplify` into per-op functions** (`simplify_int_bin`, `simplify_minmax`, …) with a test per rule. **[maintainability]** Impact medium, effort medium.

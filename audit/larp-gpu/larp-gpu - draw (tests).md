@@ -168,7 +168,7 @@ The **promoted stage cache** remembers, per shader stage and pipeline, the final
 None. Tests write nothing to launcher.log.
 
 ## How to run them
-From `C:\Users\tyler\Documents\overproof`:
+From the repository root:
 - All draw tests: `cargo test -p larp-gpu --lib draw::`
 - One module: `cargo test -p larp-gpu --lib draw::picks_tests`
 - One test: `cargo test -p larp-gpu --lib world_draws_track_continuous_frames`

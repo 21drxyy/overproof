@@ -92,7 +92,7 @@ Blocks for the first message, then takes up to 64 more without waiting (`BATCH_S
 
 ## Risks, bugs and oddities
 - **A burst of errors on a hot thread can stutter the game** (each waits for a flush ack, `logging.rs:323-326`). Confidence medium (depends on whether hot paths ever log at error level).
-- **Owner gotcha: the repo contains a `.larp-root` marker** (checked: `C:\Users\tyler\Documents\overproof\.larp-root` exists). If `LARP_LOG_FILE` points anywhere inside `Documents\overproof` (for example next to an exe in `target\release`), the log file is refused and only stderr is written (`logging.rs:95`). Confidence high.
+- **Owner gotcha: the repo contains a `.larp-root` marker** (checked: `the repository root\.larp-root` exists). If `LARP_LOG_FILE` points anywhere inside `Documents\overproof` (for example next to an exe in `target\release`), the log file is refused and only stderr is written (`logging.rs:95`). Confidence high.
 - An invalid `LARP_LOG` value is silently ignored (`logging.rs:81`); no warning tells the user their filter did nothing. Low.
 - `LARP_SYNC_LOG` makes every line a blocking disk + console write. Only for debugging. Low.
 
