@@ -72,7 +72,7 @@ fn empty_config_has_the_windows_wire_defaults() {
         r#"{
         "language": "auto",
         "rememberWindowState": true,
-        "theme": {"preset": "ember", "colors": {}},
+        "theme": {"preset": "violet", "colors": {}},
         "paths": {
             "gameDir": "", "larpExe": "", "dataDir": "", "cacheDir": "",
             "bindings": "", "shaderReplace": "", "modsDir": ""

@@ -652,6 +652,8 @@ export default {
   "Dynamic follows the game (police lights flash red and blue, as on PS5).": "Dynamique suit le jeu (les gyrophares de police clignotent en rouge et bleu, comme sur PS5).",
   "Elapsed": "Écoulé",
   "Ember": "Braise",
+  "Violet": "Violet",
+  "Deep plum & violet": "Prune profond et violet",
   "Enable": "Activez",
   "Enable DLSS FG 2×": "Activer la génération d’images DLSS 2×",
   "Enable if you own this edition.": "Activez cette option si vous possédez cette édition.",

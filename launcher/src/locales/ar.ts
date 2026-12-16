@@ -585,6 +585,8 @@ export default {
   "Dynamic changes color with the game.": "يتغيّر اللون مع أحداث اللعبة في الوضع الديناميكي.",
   "Elapsed": "الوقت المنقضي",
   "Ember": "جمر",
+  "Violet": "بنفسجي",
+  "Deep plum & violet": "برقوقي داكن وبنفسجي",
   "Enable DLSS FG 2×": "تفعيل DLSS FG 2×",
   "Enable if you own this edition.": "فعّله إذا كنت تملك هذا الإصدار.",
   "Enable if you own this pack.": "فعّله إذا كنت تملك هذه الحزمة.",

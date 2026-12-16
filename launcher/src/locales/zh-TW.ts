@@ -625,6 +625,8 @@ export default {
   "Dynamic follows the game (police lights flash red and blue, as on PS5).": "「動態」會跟隨遊戲變化，例如像 PS5 版一樣以紅藍交替閃爍模擬警燈。",
   "Elapsed": "耗時",
   "Ember": "餘燼",
+  "Violet": "紫羅蘭",
+  "Deep plum & violet": "深梅紫與紫羅蘭",
   "Enable": "啟用",
   "Enable DLSS FG 2×": "啟用 DLSS 2× 影格生成",
   "Enable if you own this edition.": "如果你擁有此版本，請開啟。",
