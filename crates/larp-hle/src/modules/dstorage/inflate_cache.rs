@@ -8,7 +8,11 @@ use std::sync::{Arc, Mutex, OnceLock};
 
 const SHARDS: usize = 16;
 const MIB: usize = 1 << 20;
-const MAX_ENTRIES: usize = 4096;
+/// The most decoded bytes kept, by default or by `LARP_INFLATE_CACHE_MB`.
+const MAX_BUDGET_MB: usize = 16 * 1024;
+/// Entries in a shard at most. Archive blocks are mostly 64 KiB, so this is
+/// what lets such blocks fill a shard's part of [`MAX_BUDGET_MB`].
+const MAX_ENTRIES: usize = MAX_BUDGET_MB * MIB / SHARDS / (64 << 10);
 const MAX_RECORD_BYTES: usize = 4 * MIB;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -70,6 +74,9 @@ impl Shard {
 
 fn budget_mb(ram: Option<u64>) -> usize {
     match ram {
+        // A 64 GB PC reports 63 GiB or less: the firmware keeps some.
+        // Under memory pressure `release_decoded` gives all of it back.
+        Some(60..) => MAX_BUDGET_MB,
         Some(48..) => 768,
         Some(24..) => 512,
         Some(15..) => 192,
@@ -88,7 +95,7 @@ fn budget() -> usize {
             .ok()
             .and_then(|s| s.parse::<usize>().ok())
             .unwrap_or_else(|| budget_mb(super::total_ram_gib()))
-            .min(2048);
+            .min(MAX_BUDGET_MB);
         tracing::info!(mb, "dstorage: decoded zlib working set");
         mb * MIB / SHARDS
     })
@@ -674,6 +681,15 @@ pub(super) mod tests {
         cache.insert(key(3), Arc::new(vec![0; 9]), 8);
         assert!(cache.get(&key(1)).is_some());
         assert_eq!(budget_mb(Some(8)), 0);
+    }
+
+    #[test]
+    fn only_64_gb_pcs_get_the_large_budget_and_64_kib_blocks_can_fill_it() {
+        assert_eq!(budget_mb(Some(63)), 16 * 1024);
+        assert_eq!(budget_mb(Some(48)), 768);
+        assert_eq!(budget_mb(Some(31)), 512);
+        assert_eq!(budget_mb(None), 0);
+        assert_eq!(MAX_ENTRIES * SHARDS * (64 << 10), MAX_BUDGET_MB * MIB);
     }
 
     #[test]
