@@ -283,7 +283,7 @@ mod tests {
         let mut config = crate::Config::default();
         // The updater has already moved the old executable aside. A missing
         // fixture also makes it impossible for this test to invoke elevation.
-        config.paths.larp_exe = root.join("vodka.exe");
+        config.paths.larp_exe = root.join("overproof.exe");
         let pack = other.path().join("shader-replace");
         fs::create_dir(&pack).unwrap();
         let marker = pack.join(".shader-pack-version");

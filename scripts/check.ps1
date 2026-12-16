@@ -60,7 +60,7 @@ try {
         }
 
         # Packages exclude retired shaders, so check the staged tree strictly.
-        $staged = Join-Path $repo 'dist\vodka-win64\shader-replace'
+        $staged = Join-Path $repo 'dist\overproof-win64\shader-replace'
         if (-not $env:VODKA_SHADER_REPLACE_DIR -and (Test-Path -LiteralPath $staged)) {
             try {
                 $env:VODKA_SHADER_REPLACE_DIR = $staged

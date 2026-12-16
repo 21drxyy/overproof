@@ -21,7 +21,7 @@ pub(crate) fn check_desktop() -> Result<()> {
     };
     ensure!(
         display || default_wayland(),
-        "Overproof needs a graphical desktop session. Open vodka-launcher from your desktop or use bash linux/run.sh --help for command-line options."
+        "Overproof needs a graphical desktop session. Open overproof-launcher from your desktop or use bash linux/run.sh --help for command-line options."
     );
     Ok(())
 }
