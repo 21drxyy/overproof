@@ -632,6 +632,8 @@ export default {
   "Dynamic follows the game (police lights flash red and blue, as on PS5).": "Динамическая подсветка повторяет эффекты игры. Например, мигает красным и синим при погоне, как на PS5.",
   "Elapsed": "Прошло",
   "Ember": "Угли",
+  "Violet": "Фиалка",
+  "Deep plum & violet": "Глубокий сливовый и фиолетовый",
   "Enable DLSS FG 2×": "Включить генерацию кадров DLSS 2×",
   "Enable if you own this edition.": "Включите, если у вас есть это издание.",
   "Enable if you own this pack.": "Включите, если у вас есть этот набор.",

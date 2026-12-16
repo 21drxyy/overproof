@@ -543,6 +543,8 @@ export default {
   "Dynamic Weather Fix (Experimental)": "動的天候の修正 (試験的)",
   "Elapsed": "経過時間",
   "Ember": "エンバー",
+  "Violet": "バイオレット",
+  "Deep plum & violet": "深いプラムとバイオレット",
   "Enable if you own this edition.": "このエディションを所有している場合はオンにしてください。",
   "Enable if you own this pack.": "このパックを所有している場合はオンにしてください。",
   "Enables DLSS frame generation on RTX 20, 30 and 40 series cards.": "RTX 20、30、40 シリーズのカードで DLSS フレーム生成を有効にします。",

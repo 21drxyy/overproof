@@ -585,6 +585,8 @@ export default {
   "Dynamic changes color with the game.": "Dinamik modda renk oyuna göre değişir.",
   "Elapsed": "Geçen süre",
   "Ember": "Kor",
+  "Violet": "Menekşe",
+  "Deep plum & violet": "Koyu erik ve mor",
   "Enable DLSS FG 2×": "DLSS FG 2× özelliğini aç",
   "Enable if you own this edition.": "Bu sürüme sahipseniz açın.",
   "Enable if you own this pack.": "Bu pakete sahipseniz açın.",

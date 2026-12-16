@@ -620,6 +620,8 @@ export default {
   "Dynamic follows the game (police lights flash red and blue, as on PS5).": "동적 모드는 게임 상황에 연동됩니다 (PS5처럼 경찰 추격 시 빨강/파랑 점멸).",
   "Elapsed": "경과 시간",
   "Ember": "엠버 (Ember)",
+  "Violet": "바이올렛 (Violet)",
+  "Deep plum & violet": "짙은 자두색과 바이올렛",
   "Enable DLSS FG 2×": "DLSS FG 2× 활성화",
   "Enable if you own this edition.": "이 에디션을 보유하고 있다면 켜세요.",
   "Enable if you own this pack.": "이 팩을 보유하고 있다면 켜세요.",

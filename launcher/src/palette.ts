@@ -34,7 +34,33 @@ export const THEME_TOKENS: ThemeTokenMeta[] = [
 
 export const CORE_TOKEN_KEYS = ['bg', 'surface', 'fg', 'accent'] as const
 
+/** Overproof's theme on a fresh install and after Reset. */
+export const DEFAULT_PRESET: PresetId = 'violet'
+
 export const PALETTE_PRESETS: PalettePreset[] = [
+  {
+    id: 'violet',
+    backendPreset: 'violet',
+    name: 'Violet',
+    tagline: 'Deep plum & violet',
+    scheme: 'dark',
+    tokens: {
+      bg: '#0d0b12',
+      'bg-elevated': '#15121c',
+      surface: '#1d1926',
+      'surface-hover': '#282232',
+      border: '#2b2535',
+      'border-strong': '#463c57',
+      fg: '#f3f1f7',
+      'fg-muted': '#a9a1b8',
+      'fg-subtle': '#736b83',
+      accent: '#a970ff',
+      'accent-fg': '#12081f',
+      ok: '#4ade80',
+      warn: '#fbbf24',
+      danger: '#f87171',
+    },
+  },
   {
     id: 'ember',
     backendPreset: 'ember',
@@ -205,7 +231,7 @@ export function detectActivePreset(theme: Theme): PresetId {
   const found = PALETTE_PRESETS.find(
     preset => preset.id !== 'ink' && preset.backendPreset === theme.preset,
   )
-  return found ? found.id : 'ember'
+  return found ? found.id : DEFAULT_PRESET
 }
 
 export function hasCustomTokenOverrides(theme: Theme): boolean {
@@ -271,5 +297,5 @@ export function formatCssTokensSnippet(theme: Theme): string {
   const active = getPreset(detectActivePreset(theme))
   const resolved = resolveEffectiveTokens(theme)
   const lines = THEME_TOKENS.map(({ key }) => `  --${key}: ${resolved[key]};`)
-  return `/* VODKA Launcher — ${active.name} Palette */\n:root {\n  color-scheme: ${active.scheme};\n${lines.join('\n')}\n}\n`
+  return `/* Overproof Launcher — ${active.name} Palette */\n:root {\n  color-scheme: ${active.scheme};\n${lines.join('\n')}\n}\n`
 }

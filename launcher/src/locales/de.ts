@@ -610,6 +610,8 @@ export default {
   "Dynamic changes color with the game.": "„Dynamisch“ passt die Farbe dem Spiel an.",
   "Elapsed": "Laufzeit",
   "Ember": "Glut",
+  "Violet": "Violett",
+  "Deep plum & violet": "Tiefes Pflaumen- & Violett",
   "Enable DLSS FG 2×": "DLSS FG 2× aktivieren",
   "Enable if you own this edition.": "Aktivieren, wenn du diese Edition besitzt.",
   "Enable if you own this pack.": "Aktivieren, wenn du dieses Paket besitzt.",
