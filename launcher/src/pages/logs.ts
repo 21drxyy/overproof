@@ -26,14 +26,14 @@ function refineFailureNotice({ kind, message: raw, startupError, total }: Proces
   }
   if (startupError === 'enhancedBarriers') {
     return {
-      text: 'VODKA requires Direct3D 12 enhanced barriers, which are unavailable on the selected GPU (0x887A0004).',
+      text: 'Overproof requires Direct3D 12 enhanced barriers, which are unavailable on the selected GPU (0x887A0004).',
       actions: [{ ...logs, primary: true }],
     }
   }
   if (startupError && typeof startupError === 'object' && 'd3d12' in startupError) {
     const code = '0x' + startupError.d3d12.toString(16).toUpperCase().padStart(8, '0')
     return {
-      text: t('VODKA could not initialize Direct3D 12 ({0}). See launcher.log for details.', code),
+      text: t('Overproof could not initialize Direct3D 12 ({0}). See launcher.log for details.', code),
       actions: [{ ...logs, primary: true }],
     }
   }

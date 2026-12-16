@@ -607,7 +607,7 @@ mod tests {
     #[test]
     fn fast_requires_hardware_settings_without_creating_a_pipeline_device() {
         let unused = || -> Result<(), String> { panic!("Fast requested pipeline validation") };
-        let message = "VODKA could not initialize Direct3D 12 (0x80004005).";
+        let message = "Overproof could not initialize Direct3D 12 (0x80004005).";
         let error = preparation_device(PrepareMode::Fast, || Err(message), unused).unwrap_err();
         assert_eq!(error.to_string(), message);
         assert_eq!(preparation_device(PrepareMode::Fast, || Ok(()), unused).unwrap(), None);

@@ -14,7 +14,7 @@ mod tests;
 use super::Held;
 use crate::platform::lease as platform;
 
-const BUSY: &str = "This VODKA installation is already in use. Close the other game or wait for the update to finish.";
+const BUSY: &str = "This Overproof installation is already in use. Close the other game or wait for the update to finish.";
 pub(super) const LOCK: &str = ".vodka-install.lock";
 
 // NFS emulates exclusive flock with a write lock. Even existing files must
@@ -47,7 +47,7 @@ fn acquire(path: &Path) -> Result<Held> {
     match file.try_lock() {
         Ok(()) => Ok(Held::new(file)),
         Err(TryLockError::WouldBlock) => bail!(BUSY),
-        Err(TryLockError::Error(error)) => Err(error).context("Cannot lock the VODKA installation. Network shares may require write access to the lock file."),
+        Err(TryLockError::Error(error)) => Err(error).context("Cannot lock the Overproof installation. Network shares may require write access to the lock file."),
     }
 }
 
