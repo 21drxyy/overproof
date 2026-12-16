@@ -8,10 +8,10 @@ fn fixture(root: &Path) -> Config {
     fs::create_dir_all(&game).unwrap();
     fs::create_dir_all(root.join("shader-replace")).unwrap();
     fs::write(game.join(GAME_EXE), "").unwrap();
-    fs::write(root.join("vodka.exe"), "").unwrap();
+    fs::write(root.join("overproof.exe"), "").unwrap();
     Config {
         paths: config::Paths {
-            larp_exe: root.join("vodka.exe"),
+            larp_exe: root.join("overproof.exe"),
             game_dir: game,
             cache_dir: root.join("warm cache"),
             data_dir: root.join("profile"),
@@ -72,7 +72,7 @@ fn play() -> Env {
 }
 
 fn assert_command(child: &Command, root: &Path, args: &[&str], env: Env) {
-    assert_eq!(child.get_program(), root.join("vodka.exe").as_os_str());
+    assert_eq!(child.get_program(), root.join("overproof.exe").as_os_str());
     assert_eq!(child.get_current_dir(), Some(root));
     assert_eq!(
         child

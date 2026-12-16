@@ -68,6 +68,6 @@ jobs:
                 '- Linux: attach terminal output. Append `> vodka.log 2>&1` to your launch command to save it.',
                 '- For crashes, attach `7952987A/crashes.log` from your data folder. See Game & Paths on Windows. On Linux the default is `~/.local/share/vodka/data`.',
                 '',
-                'Include your VODKA version, graphics card, driver and operating system. On Linux, include Wine or Proton and vkd3d-proton versions.',
+                'Include your Overproof version, graphics card, driver and operating system. On Linux, include Wine or Proton and vkd3d-proton versions.',
               ].join('\n'),
             });

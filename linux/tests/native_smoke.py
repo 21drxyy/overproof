@@ -83,10 +83,10 @@ def smoke(args, base):
             shutil.copyfile(ROOT / name, path)
         else:
             path.write_bytes(b"fixture")
-    (stage / "vodka.exe").write_bytes(f"VODKA-BUILD-ID:{args.build_id};".encode())
+    (stage / "overproof.exe").write_bytes(f"VODKA-BUILD-ID:{args.build_id};".encode())
     (stage / "shader-replace").mkdir()
     (stage / "shader-replace/1234567890abcdef.pixel.dxil").write_bytes(b"fixture")
-    output = base / "vodka-linux-x86_64.tar.gz"
+    output = base / "overproof-linux-x86_64.tar.gz"
     version = json.loads((ROOT / "launcher/package.json").read_text())["version"]
     package.package(stage, output, args.native, args.sha256, args.commit, version, args.build_id)
     with tarfile.open(output) as archive:
@@ -98,7 +98,7 @@ def smoke(args, base):
                 dest.write_bytes(archive.extractfile(item).read())
                 dest.chmod(item.mode)
     install = base / "vodka"
-    launcher = install / "vodka-launcher"
+    launcher = install / "overproof-launcher"
     if launcher.read_bytes() != args.native.read_bytes():
         raise RuntimeError("ELF changed during packaging")
     # Substitute a fixture compiler digest in this extracted test copy only.
@@ -116,7 +116,7 @@ def smoke(args, base):
     (tools / "proton").write_text("#!/bin/sh\nexit 99\n")
     (tools / "umu-run").write_text("""#!/bin/bash
 set -eu
-[[ $1 == *'\\vodka.exe' && $2 == run && $3 == *'\\fixture.exe' && $4 == --execute ]]
+[[ $1 == *'\\overproof.exe' && $2 == run && $3 == *'\\fixture.exe' && $4 == --execute ]]
 [[ $LARP_LOG_FILE == *'\\vodka\\last-run.log' ]]
 touch "$HOME/ready"
 for _ in {1..200}; do

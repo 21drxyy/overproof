@@ -1,6 +1,6 @@
 # Linux launcher backend
 
-Windows and Linux ship a single Tauri desktop launcher. On Linux, the native `vodka-launcher` starts the Windows runtime through Proton or Wine. See the [Linux setup guide](../../linux/README.md) for dependencies and configuration.
+Windows and Linux ship a single Tauri desktop launcher. On Linux, the native `overproof-launcher` starts the Windows runtime through Proton or Wine. See the [Linux setup guide](../../linux/README.md) for dependencies and configuration.
 
 Integration baseline 919fd69. Reviewed [dim-ghub's #1820](https://github.com/skuza-oss/vodka/pull/1820) at ec85a6cb56581c7d5021e5c4dcccc56f24df0ed5.
 

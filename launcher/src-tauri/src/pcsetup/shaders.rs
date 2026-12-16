@@ -99,7 +99,7 @@ pub(crate) fn check_shader_replace(config: &Config, root: &Path) -> Check {
             if crate::platform::WRAPPED {
                 "Missing shader-replace folder. Extract the complete Linux archive or select a shader folder."
             } else {
-                "Missing shader-replace folder next to vodka.exe. Extract the full vodka-win64.zip archive (including shader-replace) into one folder."
+                "Missing shader-replace folder next to overproof.exe. Extract the full overproof-win64.zip archive (including shader-replace) into one folder."
             },
         );
     };
@@ -303,7 +303,7 @@ mod tests {
         let shipped = SHIPPED_SHADERS[0];
         fs::write(dir.join(shipped), b"vodka").unwrap();
         let unrelated = [
-            "vodka.exe",
+            "overproof.exe",
             "launcher-config.json",
             "readme.txt",
             "custom.dxil",

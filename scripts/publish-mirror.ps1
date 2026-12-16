@@ -4,8 +4,8 @@ Copies a GitHub release of VODKA to the git.gtahub.st mirror (Forgejo), which th
 
 .DESCRIPTION
 Pushes main and all tags to https://git.gtahub.st/skuza/vodka, creates the release for -Tag with the
-GitHub release's title and notes (unless it exists), and uploads vodka-win64.zip and SHA256SUMS.txt
-from -Dist. VODKA-Setup.exe and vodka-linux-x86_64.tar.gz are included when listed in SHA256SUMS.txt.
+GitHub release's title and notes (unless it exists), and uploads overproof-win64.zip and SHA256SUMS.txt
+from -Dist. Overproof-Setup.exe and overproof-linux-x86_64.tar.gz are included when listed in SHA256SUMS.txt.
 Each artifact is checked against its own checksum before anything is uploaded.
 
 The token is read from the file named by -TokenFile or from $env:GTAHUB_TOKEN. It needs the scopes
@@ -32,10 +32,10 @@ $ErrorActionPreference = 'Stop'
 $sums = Join-Path $Dist 'SHA256SUMS.txt'
 $lines = @(Get-Content -LiteralPath $sums)
 $assets = @()
-foreach ($name in 'vodka-win64.zip', 'VODKA-Setup.exe', 'vodka-linux-x86_64.tar.gz') {
+foreach ($name in 'overproof-win64.zip', 'Overproof-Setup.exe', 'overproof-linux-x86_64.tar.gz') {
     $escaped = [regex]::Escape($name)
     $entries = @($lines -cmatch "(^|[ \t])\*?$escaped[ \t]*$")
-    if ($entries.Count -eq 0 -and $name -ne 'vodka-win64.zip') { continue }
+    if ($entries.Count -eq 0 -and $name -ne 'overproof-win64.zip') { continue }
     if ($entries.Count -ne 1 -or $entries[0] -cnotmatch "^([0-9a-fA-F]{64})[ \t]+\*?$escaped[ \t]*$") {
         throw "Expected one SHA256SUMS.txt entry for $name."
     }

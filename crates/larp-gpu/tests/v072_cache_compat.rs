@@ -326,7 +326,7 @@ fn shipped_replacements() {
     }
 }
 
-// From the published vodka-win64.zip (SHA-256
+// From the published overproof-win64.zip (SHA-256
 // 1409b689d96a380bb0b36298226e581eb538212732ccae8a753325f211e23760).
 const SHA256SUMS: &str = "\
 29a9b3b7e9771f6f13161212b82cc83ec6afad7132f9e17a9f675b0e4d6799e3  002e93a6cc2aa355.compute.dxil

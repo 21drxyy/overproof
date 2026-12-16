@@ -12,7 +12,7 @@ body:
   - type: input
     id: version
     attributes:
-      label: VODKA version
+      label: Overproof version
       description: Include the release tag or build ID. On Windows, check the bottom of the launcher sidebar.
       placeholder: v0.6.3
     validations:
@@ -120,7 +120,7 @@ body:
     attributes:
       label: Checks
       options:
-        - label: I'm on the latest VODKA version.
+        - label: I'm on the latest Overproof version.
           required: true
         - label: On Windows, I reviewed PC Setup.
           required: false
