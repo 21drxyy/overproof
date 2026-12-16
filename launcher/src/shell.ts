@@ -416,6 +416,14 @@ function selectTab(destination: string, focus = false): void {
     if (state.tab === 'Mods') state.mods = undefined
     if (state.notice && !state.notice.error) setNotice()
     renderPane()
+    // Only a tab change animates the page: renderPane also runs on every
+    // state update, and replaying the entrance there would flicker.
+    const pane = el('pane')
+    if (pane?.classList) {
+      pane.classList.remove('pane-enter')
+      void pane.offsetWidth
+      pane.classList.add('pane-enter')
+    }
     const canvas = el('canvas')
     if (canvas) canvas.scrollTop = 0
     if (state.tab === 'Settings' || state.tab === 'Play') void refreshSettings()

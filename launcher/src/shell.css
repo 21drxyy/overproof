@@ -1982,3 +1982,50 @@ html[dir="rtl"] .select-native[data-option="resolution"]:has(option:checked:not(
   margin: 0;
   background: var(--raise);
 }
+
+/* ---------------------------------------------------------------------------
+ * Motion: short, eased and only where it explains a change. Every rule here
+ * is switched off by prefers-reduced-motion (style.css).
+ * ------------------------------------------------------------------------ */
+
+@keyframes overproof-rise-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes overproof-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* The window fades in once, and each tab change brings its page up. */
+.app-frame { animation: overproof-fade-in 260ms var(--ease) both; }
+#pane.pane-enter { animation: overproof-rise-in 240ms var(--ease) both; }
+
+/* Notices and banners ease in when they appear. */
+.notice:not([hidden]),
+.update-banner:not([hidden]) { animation: overproof-rise-in 220ms var(--ease) both; }
+
+/* Navigation, cards and controls fade between rest, hover and selected. */
+.nav-item,
+.preset-card,
+.rail-update-btn,
+.win-btn {
+  transition: background 160ms var(--ease), color 160ms var(--ease), box-shadow 160ms var(--ease);
+}
+
+.nav-item > svg { transition: transform 200ms var(--ease); }
+.nav-item[aria-selected="true"] > svg { transform: scale(1.08); }
+
+/* Buttons give a little under the pointer; Play glows when ready. */
+.btn {
+  transition: background 160ms var(--ease), color 160ms var(--ease), box-shadow 200ms var(--ease), transform 120ms var(--ease);
+}
+
+.btn:active:not(:disabled),
+.preset-card:active,
+.nav-item:active:not(:disabled) { transform: scale(0.97); }
+
+.btn.primary.btn-launch:not(:disabled):not(.is-running):hover {
+  box-shadow: 0 6px 24px color-mix(in srgb, var(--accent) 38%, transparent);
+}
