@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Launcher prototype 2</title>
+<!-- Clickable mock-up. It saves nothing to the game and starts nothing.
+     Setting keys and choices match launcher/src/controls.ts and crates/larp-game/src/settings.rs.
+     Overlay stats marked isNew are not measured by crates/larp-gpu/src/overlay/perf.rs today. -->
+<style>
+@font-face{font-family:Archivo;src:url(../launcher/src/fonts/archivo-latin.woff2) format("woff2");font-weight:100 900;font-stretch:62% 125%}
+:root{color-scheme:dark;--bg:#101113;--panel:#191b1e;--raise:#24272b;--line:#34383d;--ink:#f3f4f5;--soft:#a9afb6;--accent:#ff5c4d;--on:#000;--tint:#ff5c4d}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 Archivo,"Segoe UI",sans-serif;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;overflow:hidden}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--tint);outline-offset:2px}
+h1,h2,p,ul{margin:0;padding:0}
+h1{font-size:30px;line-height:1.1;font-weight:700}
+h2{font-size:17px;font-weight:650}
+small{font-size:13px;color:var(--soft)}
+[hidden]{display:none!important}
+
+.proto{display:flex;gap:6px 10px;align-items:center;flex-wrap:wrap;background:#e9eaec;color:#17191c;padding:5px 14px;font-size:13px}
+.proto select{background:#fff;color:#17191c;border:1px solid #8b9097;border-radius:5px;padding:3px 5px}
+
+header{display:flex;align-items:center;gap:14px;padding:10px 22px}
+header .logo{font-size:22px;font-weight:800;font-stretch:112%;margin-right:auto}
+.accents{display:flex;gap:7px;align-items:center}
+.accents button,.accents label{width:22px;height:22px;border-radius:50%;border:0;padding:0;background:var(--c);position:relative;cursor:pointer}
+.accents [aria-pressed=true],.accents label.on{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--ink)}
+.accents label{background:conic-gradient(#f55,#fd5,#5d7,#5cf,#a7f,#f55)}
+.accents input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+.accents label:focus-within{outline:2px solid var(--tint);outline-offset:3px}
+
+.seg{display:inline-flex;background:var(--raise);border-radius:9px;padding:3px;flex-wrap:wrap}
+.seg button{background:none;border:0;border-radius:7px;padding:5px 12px;color:var(--soft)}
+.seg button:hover{color:var(--ink)}
+.seg button[aria-pressed=true]{background:var(--ink);color:#111;font-weight:650}
+.btn{background:var(--raise);border:1px solid var(--line);border-radius:9px;padding:8px 14px}
+.btn:hover{border-color:var(--soft)}
+.link{background:none;border:0;padding:0;color:var(--tint);text-decoration:underline;text-underline-offset:3px}
+.sw{width:42px;height:24px;border-radius:12px;border:0;background:var(--line);padding:3px;flex:none}
+.sw::before{content:"";display:block;width:18px;height:18px;border-radius:50%;background:var(--ink);transition:transform .15s}
+.sw[aria-checked=true]{background:var(--accent)}
+.sw[aria-checked=true]::before{transform:translateX(18px);background:var(--on)}
+
+main{overflow:auto;min-height:0}
+.page{max-width:1180px;margin:auto;padding:14px 22px 24px}
+canvas{display:block;width:100%;height:100%;image-rendering:pixelated}
+
+/* home: the street is the page */
+.home{min-height:100%;display:grid;grid-template-rows:minmax(270px,1fr) auto}
+.hero{position:relative;overflow:hidden}
+.hero canvas{position:absolute;inset:0}
+.hero::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#101113f2,#101113b8 30%,#10111300 62%);pointer-events:none}
+.hero .words,.hero .cap{z-index:1}
+.auto small{display:block}
+.hero .words{position:absolute;left:22px;top:22px;display:grid;gap:8px;justify-items:start;max-width:min(520px,calc(100% - 44px))}
+.hero h1{font-size:clamp(44px,8vw,84px);line-height:.95;font-weight:800;font-stretch:112%}
+.hero p{font-size:16px}
+.go{background:var(--accent);color:var(--on);border:0;border-radius:12px;font-size:22px;font-weight:750;padding:12px 54px;margin-top:8px}
+.go:hover{filter:brightness(1.08)}
+.hero .cap{position:absolute;right:14px;bottom:10px;background:#101113d9;border-radius:7px;padding:4px 10px;font-size:13px}
+.deck{padding:16px 22px 18px;display:grid;gap:14px}
+.track{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));position:relative}
+.track::before{content:"";position:absolute;left:12.5%;right:12.5%;top:9px;height:4px;background:var(--line)}
+.track button{background:none;border:0;padding:0 4px;display:grid;justify-items:center;gap:1px;position:relative;align-content:start}
+.track button::before{content:"";width:22px;height:22px;border-radius:50%;background:var(--bg);border:4px solid var(--line);margin-bottom:4px}
+.track button:hover::before{border-color:var(--soft)}
+.track button[aria-pressed=true]::before{border-color:var(--accent);background:var(--accent)}
+.track b{font-size:16px}
+.pick{color:var(--tint);font-size:13px;font-weight:650}
+.facts{display:flex;flex-wrap:wrap;gap:8px 30px;border-top:1px solid var(--line);padding-top:13px;align-items:center}
+.facts>div>small{display:block}
+.facts .auto{margin-left:auto;display:flex;gap:10px;align-items:center}
+.facts select,.row select,.row input[type=number],#q{background:var(--raise);border:1px solid var(--line);border-radius:8px;padding:7px 9px}
+
+/* tune + overlay: preview beside controls */
+.split{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:28px;align-items:start}
+.stick{position:sticky;top:14px;display:grid;gap:10px}
+.stage{position:relative;aspect-ratio:16/9;border-radius:12px;overflow:hidden;background:#000}
+.tabs{display:flex;gap:4px 18px;flex-wrap:wrap;border-bottom:1px solid var(--line);margin:12px 0 2px}
+.tabs button{background:none;border:0;border-bottom:3px solid transparent;padding:6px 0;color:var(--soft)}
+.tabs button[aria-pressed=true]{color:var(--ink);border-color:var(--accent);font-weight:650}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 18px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.row.wide{grid-template-columns:minmax(0,1fr)}
+.row small{display:block}
+.row .ctl{display:flex;gap:10px;align-items:center}
+.row input[type=range]{accent-color:var(--accent);flex:1;width:150px}
+.row output{min-width:46px;text-align:right;font-variant-numeric:tabular-nums}
+.name{font-weight:600}
+.tag{font-size:13px;color:var(--tint);margin-left:7px}
+code{font:13px Consolas,monospace;color:var(--soft)}
+.note{background:var(--panel);border-radius:10px;padding:13px 15px;margin-top:14px}
+.top{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin-bottom:14px}
+.top #q{margin-left:auto;width:min(240px,100%)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chip{display:inline-flex;background:var(--raise);border-radius:8px;overflow:hidden}
+.chip.on{box-shadow:inset 0 0 0 2px var(--accent)}
+.chip button{background:none;border:0;padding:6px 10px}
+.spots{display:grid;grid-template-columns:repeat(2,44px);gap:5px}
+.spots button{height:28px;border:1px solid var(--line);background:var(--raise);border-radius:6px;padding:4px;display:flex}
+.spots button::before{content:"";width:14px;height:8px;border-radius:2px;background:var(--soft)}
+.spots .tr,.spots .br{justify-content:flex-end}.spots .bl,.spots .br{align-items:flex-end}
+.spots [aria-pressed=true]{border-color:var(--accent)}.spots [aria-pressed=true]::before{background:var(--accent)}
+kbd{font:600 14px Consolas,monospace;background:var(--raise);border:1px solid var(--line);border-radius:6px;padding:2px 8px}
+
+/* the in-game overlay: plain text, one colour per part */
+.osd{position:absolute;font:700 1em/1.28 Unispace,Consolas,"Lucida Console",monospace;padding:.3em .55em;display:grid;gap:0 1.1em;cursor:grab;touch-action:none;user-select:none}
+.osd.drag{cursor:grabbing}
+.osd.tl{left:0;top:0}.osd.tr{right:0;top:0}.osd.bl{left:0;bottom:0}.osd.br{right:0;bottom:0}
+.osd div{display:grid;grid-template-columns:subgrid;grid-column:1/-1;white-space:nowrap}
+.osd span{text-align:right}
+.osd sup{font-size:.55em;line-height:0;vertical-align:.62em;margin-left:.25em;display:inline-block;width:2.2em;text-align:left}
+
+nav{display:flex;justify-content:center;padding:9px;background:var(--panel);border-top:1px solid var(--line)}
+nav div{display:flex;gap:4px;flex-wrap:wrap;justify-content:center}
+nav button{background:none;border:0;border-radius:9px;padding:8px 18px;color:var(--soft)}
+nav button:hover{color:var(--ink)}
+nav button[aria-current=page]{background:var(--raise);color:var(--ink);font-weight:650;box-shadow:inset 0 -3px var(--accent)}
+#toast{position:fixed;left:50%;bottom:74px;transform:translateX(-50%);background:var(--ink);color:#111;border-radius:9px;padding:10px 16px;display:flex;gap:16px;z-index:5}
+#toast button{background:none;border:0;padding:0;font-weight:750;text-decoration:underline;color:#111}
+@media(max-width:860px){.split{grid-template-columns:minmax(0,1fr)}.stick{position:static}.facts .auto{margin-left:0}}
+@media(max-width:560px){header{flex-wrap:wrap;padding:8px 14px}.page{padding:12px 14px}nav button{padding:8px 10px}.track small{display:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="proto">
+  <b>Prototype</b>
+  <label for="nm">Try a name</label><select id="nm"></select>
+  <label for="pc">Pretend this PC is</label><select id="pc"></select>
+</div>
+<header>
+  <div class="logo" id="logo"></div>
+  <div class="accents" id="accents" role="group" aria-label="Accent color"></div>
+  <div class="seg" role="group" aria-label="Mode"><button id="simple" type="button">Simple</button><button id="adv" type="button">Advanced</button></div>
+</header>
+<main id="main"></main>
+<nav aria-label="Main"><div id="dock"></div></nav>
+<div id="toast" role="status" hidden><span></span><button type="button">Undo</button></div>
+
+<script>
+{
+const $ = id => document.getElementById(id)
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
+const load = (k, d) => { try { return JSON.parse(localStorage.getItem('p2-' + k)) ?? d } catch { return d } }
+const store = (k, v) => { try { localStorage.setItem('p2-' + k, JSON.stringify(v)) } catch {} }
+
+const NAMES = ['Lowball','Chaser','Nightcap','Overproof','Hooch']
+const ACCENTS = [['Red','#ff5c4d'],['Orange','#ff9838'],['Green','#57d584'],['Blue','#58a6ff'],['Pink','#ff79b8'],['White','#f0f0f0']]
+
+// "gpu" is a speed class: 1 entry level, 2 mid, 3 fast. The real launcher would derive it from the card name.
+const PCS = [
+  {id:'this', label:'This PC (RTX 2070, Ryzen 5 5600G)', card:'RTX 2070', vendor:'nvidia', rtx:true, vram:8, cpu:'Ryzen 5 5600G', cpuShort:'5600G', threads:12, ram:64, gpu:2},
+  {id:'gtx', label:'Budget PC (GTX 1650, 4 cores)', card:'GTX 1650', vendor:'nvidia', rtx:false, vram:4, cpu:'Core i3-10100F', cpuShort:'i3 10100F', threads:8, ram:16, gpu:1},
+  {id:'rx', label:'Older mid-range (RX 6600)', card:'RX 6600', vendor:'amd', rtx:false, vram:8, cpu:'Ryzen 5 3600', cpuShort:'R5 3600', threads:12, ram:16, gpu:2},
+  {id:'rtx6', label:'Gaming laptop (RTX 3060 6 GB)', card:'RTX 3060', vendor:'nvidia', rtx:true, vram:6, cpu:'Core i5-11400H', cpuShort:'i5 11400H', threads:12, ram:16, gpu:2},
+  {id:'fast', label:'Fast PC (RTX 4070 Ti Super)', card:'RTX 4070 Ti S', vendor:'nvidia', rtx:true, vram:16, cpu:'Ryzen 7 7800X3D', cpuShort:'7800X3D', threads:16, ram:32, gpu:3},
+]
+
+const MODES = {'native':1,'ultra quality':.77,'quality':2/3,'balanced':.58,'performance':.5,'ultra performance':1/3}
+const pct = (...n) => n.map(v => v + '%')
+const DENS = pct(0,10,25,40,50,65,75,85,100,125,150)
+const Q = ['default','low','medium','high','ultra']
+// level: s = always shown, a = Advanced, u = Advanced and listed as untested by the original project
+const S = [
+  ['resolution','Resolution','Size of the picture on your screen','select',['1280x720','1280x800','1664x936','1680x1050','1920x1080','1920x1200','2560x1440','2560x1600','3440x1440','3840x2160','3840x2400'],'Picture','s'],
+  ['frame_rate','Frame rate limit','A steady 30 or 40 often feels better than a jumpy 60','seg',['30','40','60'],'Picture','s'],
+  ['texture_detail','Texture detail','Lower this first if textures stay blurry or black','seg',['full','1 level down','2 levels down'],'Picture','s'],
+  ['motion_blur','Motion blur','','toggle',null,'Picture','s'],
+  ['display_mode','Window','Alt+Enter switches this in game','seg',['borderless','windowed'],'Picture','s'],
+  ['hdr','HDR','Turn on HDR in Windows first','toggle',null,'Picture','a'],
+  ['console','Console profile','Series S uses much less video memory','seg',['series-s','series-x'],'Picture','a'],
+  ['upscaler','Upscaler','Draws fewer pixels, then rebuilds the picture','seg',['dlss','fsr','xess','off'],'Speed','s'],
+  ['upscaler_mode','Upscaler quality','Lower is faster and softer','select',Object.keys(MODES),'Speed','s'],
+  ['upscaler_sharpening','Sharpening','','range',['off','0.1','0.2','0.3','0.4','0.5','0.6','0.7','0.8','0.9','1'],'Speed','a'],
+  ['frame_generation','Frame generation','Smoother motion, but more input delay and video memory','seg',['off','2x','3x','4x'],'Speed','a'],
+  ['reflex','NVIDIA Reflex','Less delay between you and the screen','seg',['off','on','boost'],'Speed','a'],
+  ['draw_scale','Draw distance','Lower takes work off your processor','range',pct(20,30,40,50,60,70,80,90,100,125,150),'World','s'],
+  ['crowd_density','People','Lower helps most in busy streets','range',DENS,'World','s'],
+  ['traffic_density','Traffic','Lower helps most in busy streets','range',DENS,'World','s'],
+  ['prepareMode','Shader preparation','Full takes longest up front and stutters least','seg',['full','balanced','fast'],'Engine','a'],
+  ['subrenderWorkers','Rendering threads','The game was built for 5','seg',['5','6','7','8'],'Engine','a'],
+  ['asyncCompute','Async compute','Turn off if your graphics driver crashes','toggle',null,'Engine','a'],
+  ['lazyPipelines','Compile shaders while playing','Starts sooner, stutters more','toggle',null,'Engine','a'],
+  ['cardBudget','Video memory limit (MB)','Empty means automatic','number',null,'Engine','a'],
+  ['directional_shadow_quality','Sun shadows','','select',Q,'Untested','u'],
+  ['local_shadow_quality','Local shadows','','select',Q,'Untested','u'],
+  ['rt_local_shadows','Ray-traced local shadows','','select',Q,'Untested','u'],
+  ['volumetrics_quality','Fog and light shafts','','select',Q,'Untested','u'],
+  ['water_quality','Water','','select',Q,'Untested','u'],
+  ['reflection_quality','Reflections','','select',Q,'Untested','u'],
+  ['particle_quality','Particles','','select',Q,'Untested','u'],
+  ['tree_quality','Trees','','select',Q,'Untested','u'],
+].map(([key,label,desc,ctl,choices,group,level]) => ({key,label,desc,ctl,choices,group,level}))
+const def = Object.fromEntries(S.map(s => [s.key, s]))
+const BASE = {resolution:'1920x1080',display_mode:'borderless',frame_rate:'60',texture_detail:'full',motion_blur:true,hdr:false,console:'series-s',upscaler:'fsr',upscaler_mode:'quality',upscaler_sharpening:'0.2',frame_generation:'off',reflex:'on',draw_scale:'100%',crowd_density:'100%',traffic_density:'100%',prepareMode:'full',subrenderWorkers:'8',asyncCompute:true,lazyPipelines:false,cardBudget:''}
+for (const s of S) if (s.level === 'u') BASE[s.key] = 'default'
+
+const PRESETS = [
+  {id:'fastest', name:'Fastest', blurb:'Every speed-up on', set:{upscaler_mode:'ultra performance',draw_scale:'50%',crowd_density:'40%',traffic_density:'40%',motion_blur:false}},
+  {id:'smooth', name:'Smooth', blurb:'Speed first, still sharp', set:{upscaler_mode:'performance',draw_scale:'70%',crowd_density:'65%',traffic_density:'65%'}},
+  {id:'balanced', name:'Balanced', blurb:'Close to console', set:{upscaler_mode:'quality',draw_scale:'90%',crowd_density:'85%',traffic_density:'85%'}},
+  {id:'best', name:'Sharpest', blurb:'For fast PCs', set:{upscaler_mode:'ultra quality'}},
+]
+// A preset is the same idea on every PC; the PC limits or swaps what it can't handle.
+function build(p, pc) {
+  const v = {...BASE, ...p.set}
+  v.upscaler = pc.rtx ? 'dlss' : 'fsr'
+  if (pc.vendor !== 'nvidia') v.reflex = 'off'
+  if (pc.vram < 7) v.texture_detail = '2 levels down'
+  else if (pc.vram < 11 && p.id === 'fastest') v.texture_detail = '1 level down'
+  if (pc.vram >= 12 && p.id === 'best') v.console = 'series-x'
+  if (pc.threads <= 8) v.subrenderWorkers = '5'
+  if (pc.ram <= 16) v.prepareMode = 'balanced'
+  return v
+}
+const recommend = pc => pc.gpu === 1 || pc.vram < 5 ? 'fastest' : pc.gpu === 3 ? (pc.vram >= 12 ? 'best' : 'balanced') : 'smooth'
+
+// Overlay rows. Colours follow the part, as in the classic Afterburner look. Values are samples.
+const CG = '#27a25c', CC = '#3b9be6', CD = '#d99090', CV = '#ff8a1f'
+const STATS = [
+  {id:'gpuUse', label:'GPU use', row:'gpu', v:97, u:'%'},
+  {id:'gpuTemp', label:'GPU temperature', row:'gpu', v:66, u:'°C', isNew:1},
+  {id:'gpuClock', label:'GPU clock', row:'gclk', name:'GPU Clock', c:CG, v:1815, u:'MHz', isNew:1},
+  {id:'gpuFan', label:'GPU fan speed', row:'gfan', name:'GPU Fan', c:CG, v:58, u:'%', isNew:1},
+  {id:'vram', label:'Video memory', row:'vram', name:'VRAM', c:CG, v:0, u:'MB'},
+  {id:'cpuUse', label:'CPU use', row:'cpu', v:71, u:'%'},
+  {id:'ram', label:'RAM', row:'ram', name:'RAM', c:CC, v:9430, u:'MB'},
+  {id:'fps', label:'FPS', row:'fps', name:'D3D12', c:CD, v:47, u:'FPS', white:1},
+  {id:'ms', label:'Frame time', row:'ms', name:'Frame', c:CD, v:21.3, u:'ms', white:1},
+  {id:'low', label:'1% low FPS', row:'low', name:'1% Low', c:CD, v:36, u:'FPS', white:1},
+]
+
+let name = load('name', NAMES[0]), accent = load('accent', ACCENTS[0][1]), advanced = load('adv', false), mine = load('mine', [])
+let ov = load('ov', {show:true, on:['gpuUse','gpuTemp','cpuUse','ram','fps'], pos:'tl', size:100, bg:45})
+let pc = PCS[0], tab = 'Home', group = 'Picture', query = '', past = null, auto = false, goal = '40'
+let active = recommend(pc), values = build(PRESETS.find(p => p.id === active), pc)
+
+const source = () => { const p = PRESETS.find(x => x.id === active); return p ? {name:p.name, v:build(p, pc)} : mine.find(x => x.id === active) }
+const changed = () => S.filter(d => String(source().v[d.key]) !== String(values[d.key]))
+const size = () => { const [w, h] = values.resolution.split('x').map(Number), k = values.upscaler === 'off' ? 2/3 : MODES[values.upscaler_mode]; return {w, h, k, rw:Math.round(w * k), rh:Math.round(h * k)} }
+const say = v => ({dlss:'DLSS',fsr:'FSR',xess:'XeSS','series-s':'Series S','series-x':'Series X','1 level down':'Medium','2 levels down':'Low'}[v] ?? (/^[a-z]/.test(v) ? v[0].toUpperCase() + v.slice(1) : String(v).replace(/^(\d+)x(\d+)$/, '$1 × $2')))
+const allowed = key => key === 'upscaler' ? def[key].choices.filter(x => x !== 'dlss' || pc.rtx) : key === 'frame_generation' && values.upscaler !== 'dlss' ? ['off','2x'] : def[key].choices
+
+// Accent: pick black or white text on it, and lighten it where it is used as text on the dark ground.
+function paint() {
+  const rgb = [1,3,5].map(i => parseInt(accent.slice(i, i + 2), 16))
+  const lum = c => c.map(v => (v /= 255) <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4).reduce((a, v, i) => a + v * [.2126,.7152,.0722][i], 0)
+  let t = rgb
+  while (lum(t) < .24) t = t.map(v => Math.min(255, v + (255 - v) * .12 + 1))
+  const st = document.documentElement.style
+  st.setProperty('--accent', accent)
+  st.setProperty('--on', lum(rgb) > .18 ? '#000' : '#fff')
+  st.setProperty('--tint', `rgb(${t.map(Math.round)})`)
+  $('accents').innerHTML = ACCENTS.map(([n, c]) => `<button type="button" data-accent="${c}" style="--c:${c}" aria-label="${n}" title="${n}" aria-pressed="${c === accent}"></button>`).join('') + `<label title="Any color"${ACCENTS.some(a => a[1] === accent) ? '' : ' class="on"'}><input type="color" id="any" aria-label="Any color" value="${accent}"></label>`
+}
+
+// An original night street. Drawn at the size the card would render, then scaled up without smoothing.
+function street(cv) {
+  const box = cv.getBoundingClientRect(); if (!box.width) return
+  const k = size().k, W = cv.width = Math.max(80, Math.round(box.width * k)), H = cv.height = Math.max(45, Math.round(box.height * k)), g = cv.getContext('2d')
+  const num = key => parseInt(values[key]) / 100
+  let seed = 7; const r = () => (seed = seed * 16807 % 2147483647) / 2147483647
+  const sky = g.createLinearGradient(0, 0, 0, H * .72); sky.addColorStop(0, '#141a2b'); sky.addColorStop(.65, '#3a3d5c'); sky.addColorStop(1, '#b9705c')
+  g.fillStyle = sky; g.fillRect(0, 0, W, H)
+  g.fillStyle = '#f0e3cf'; g.beginPath(); g.arc(W * .83, H * .2, H * .06, 0, 7); g.fill()
+  const base = H * .74, u = H / 100
+  const layers = [['#6a5566','#8d6c6d',26,.7],['#453f58','#a98160',36,.45],['#262a3d','#e0b070',50,0]]
+  for (const [body, lit, tall, need] of layers) {
+    let x = -4 * u, i = 0
+    while (x < W) {
+      const w = (9 + r() * 11) * u, h = tall * (.55 + r() * .6) * u, draw = num('draw_scale') >= need
+      const far = num('draw_scale') < need + .35 && i % 2
+      if (draw && !far) {
+        g.fillStyle = body; g.fillRect(x, base - h, w, h)
+        g.fillStyle = lit
+        for (let a = base - h + 3 * u; a < base - 7 * u; a += 4.4 * u) for (let b = x + 1.6 * u; b < x + w - 2 * u; b += 3.2 * u) if (r() > .55) g.fillRect(b, a, 1.5 * u, 2.2 * u)
+      } else for (let z = 0; z < 60; z++) r()
+      x += w + r() * 2 * u; i++
+    }
+  }
+  g.fillStyle = '#33343f'; g.fillRect(0, base, W, 6 * u)
+  g.fillStyle = '#1b1c23'; g.fillRect(0, base + 6 * u, W, H)
+  g.fillStyle = '#8f8a80'; for (let x = 0; x < W; x += 22 * u) g.fillRect(x, base + 15.5 * u, 11 * u, .9 * u)
+  for (let x = 14 * u; x < W; x += 46 * u) { g.fillStyle = '#101118'; g.fillRect(x, base - 24 * u, 1 * u, 27 * u); g.fillRect(x, base - 24 * u, 7 * u, .9 * u); g.fillStyle = '#ffe2a6'; g.fillRect(x + 4 * u, base - 23.2 * u, 3.4 * u, 1.2 * u); g.fillStyle = '#ffe2a614'; g.beginPath(); g.moveTo(x + 4 * u, base - 22 * u); g.lineTo(x + 7.4 * u, base - 22 * u); g.lineTo(x + 17 * u, base + 6 * u); g.lineTo(x - 6 * u, base + 6 * u); g.fill() }
+  seed = 91
+  for (let i = 0, n = Math.round(W / u / 9 * num('crowd_density')); i < n; i++) {
+    const x = r() * W, s = (.9 + r() * .25) * u, y = base + 4.6 * u, c = ['#c98f6b','#7f94b3','#b5b0a2','#8a5a5a','#5c7d74'][i % 5]
+    g.fillStyle = '#16171d'; g.fillRect(x - .9 * s, y - 3.6 * s, .8 * s, 3.6 * s); g.fillRect(x + .2 * s, y - 3.6 * s, .8 * s, 3.6 * s)
+    g.fillStyle = c; g.fillRect(x - 1.2 * s, y - 7.6 * s, 2.5 * s, 4.2 * s)
+    g.fillStyle = ['#e2b48e','#8a5a3c','#c58f66'][i % 3]; g.beginPath(); g.arc(x, y - 8.8 * s, 1.1 * s, 0, 7); g.fill()
+  }
+  seed = 23
+  const slots = Math.ceil(W / u / 34), cars = Math.round(slots * 2 * num('traffic_density') / 1.5)
+  for (let i = 0; i < cars; i++) {
+    const lane = i % 2, gap = W / Math.ceil(cars / 2), x = (i >> 1) * gap + (lane ? gap * .45 : 0) + r() * 7 * u, y = base + (lane ? 22 : 12.4) * u, s = (lane ? 1.15 : .9) * u
+    g.fillStyle = '#0c0d11'; g.fillRect(x, y + .2 * s, 22 * s, 1.1 * s)
+    g.fillStyle = ['#b8bcc4','#8c3b36','#41597c','#d0a24a','#4b4f58'][Math.floor(r() * 5)]
+    g.beginPath(); g.moveTo(x, y); g.lineTo(x, y - 3.4 * s); g.lineTo(x + 4.5 * s, y - 4 * s); g.lineTo(x + 8 * s, y - 7 * s); g.lineTo(x + 15 * s, y - 7 * s); g.lineTo(x + 18 * s, y - 4 * s); g.lineTo(x + 22 * s, y - 3.2 * s); g.lineTo(x + 22 * s, y); g.fill()
+    g.fillStyle = '#1a2230'; g.beginPath(); g.moveTo(x + 5.9 * s, y - 4.1 * s); g.lineTo(x + 8.4 * s, y - 6.3 * s); g.lineTo(x + 14.6 * s, y - 6.3 * s); g.lineTo(x + 16.6 * s, y - 4.1 * s); g.fill()
+    g.fillStyle = '#0c0d11'; for (const c of [4.6, 17.2]) { g.beginPath(); g.arc(x + c * s, y, 1.9 * s, 0, 7); g.fill() }
+    g.fillStyle = '#ffeeb8'; g.fillRect(x + 21 * s, y - 2.9 * s, 1.2 * s, 1 * s); g.fillStyle = '#ff4a3d'; g.fillRect(x, y - 3 * s, 1 * s, 1 * s)
+  }
+}
+
+function osd() {
+  if (!ov.show || !ov.on.length) return ''
+  const rows = []
+  for (const s of STATS) {
+    if (!ov.on.includes(s.id)) continue
+    let r = rows.find(x => x.row === s.row)
+    if (!r) rows.push(r = {row:s.row, name:s.row === 'gpu' ? pc.card : s.row === 'cpu' ? pc.cpuShort : s.name, c:s.row === 'gpu' ? CG : s.row === 'cpu' ? CC : s.c, cells:[]})
+    r.cells.push(s)
+  }
+  const cols = Math.max(...rows.map(r => r.cells.length))
+  return `<div class="osd ${ov.pos}" id="osd" style="grid-template-columns:repeat(${cols + 1},auto);font-size:${(ov.size / 100 * 2.6).toFixed(2)}cqw;background:rgb(0 0 0/${ov.bg}%)">${rows.map(r => `<div><b style="color:${r.c}">${esc(r.name)}</b>${r.cells.map(s => `<span style="color:${s.white ? '#fff' : CV}">${s.id === 'vram' ? Math.round(pc.vram * 1024 * .84) : s.v}<sup>${s.u}</sup></span>`).join('')}</div>`).join('')}</div>`
+}
+
+const seg = (key, opts) => `<div class="seg" role="group" aria-label="${esc(def[key].label)}">${opts.map(o => `<button type="button" data-set="${key}" data-v="${esc(o)}" aria-pressed="${values[key] === o}">${esc(key === 'texture_detail' && o === 'full' ? 'High' : say(o))}</button>`).join('')}</div>`
+const sw = (on, attr, label) => `<button type="button" class="sw" role="switch" aria-checked="${on}" aria-label="${esc(label)}" ${attr}></button>`
+function control(s) {
+  const v = values[s.key], id = 'f-' + s.key
+  if (s.ctl === 'seg') return seg(s.key, allowed(s.key))
+  if (s.ctl === 'toggle') return sw(v, `data-flip="${s.key}"`, s.label)
+  if (s.ctl === 'select') return `<select id="${id}" data-in="${s.key}" aria-label="${esc(s.label)}">${s.choices.map(c => `<option value="${c}"${c === v ? ' selected' : ''}>${esc(say(c))}</option>`).join('')}</select>`
+  if (s.ctl === 'range') return `<input id="${id}" type="range" data-in="${s.key}" data-list="1" aria-label="${esc(s.label)}" min="0" max="${s.choices.length - 1}" value="${s.choices.indexOf(v)}"><output>${esc(say(v))}</output>`
+  return `<input id="${id}" type="number" min="1" data-in="${s.key}" aria-label="${esc(s.label)}" placeholder="Automatic" value="${esc(v)}">`
+}
+
+function home() {
+  const rec = recommend(pc), z = size(), n = changed().length
+  return `<div class="home"><section class="hero"><canvas role="img" aria-label="Illustration of a street at night that changes with your settings"></canvas>
+    <div class="words"><h1>${esc(source().name)}</h1><p>${active === rec && !n ? `The best fit for your ${esc(pc.card)} and ${esc(pc.cpu)}` : n ? `With ${n} change${n > 1 ? 's' : ''} of yours` : `On your ${esc(pc.card)} and ${esc(pc.cpu)}`}</p><button class="go" id="go" type="button">Play</button></div>
+    <span class="cap">Illustration of what your card draws before upscaling</span></section>
+  <section class="deck"><div class="track">${PRESETS.map(p => `<button type="button" data-use="${p.id}" aria-pressed="${p.id === active}"><b>${p.name}</b>${p.id === rec ? '<span class="pick">Best for your PC</span>' : `<small>${p.blurb}</small>`}</button>`).join('')}</div>
+    <div class="facts"><div><small>Your card draws</small><b>${z.rw} × ${z.rh}</b></div><div><small>${values.upscaler === 'off' ? 'Upscaled by the game to' : say(values.upscaler) + ' rebuilds it to'}</small><b>${z.w} × ${z.h}</b></div><div><small>People and traffic</small><b>${values.crowd_density} and ${values.traffic_density}</b></div>
+      <div class="auto">${sw(auto, 'data-act="auto"', 'Hold my frame rate')}<div><b>Hold <select id="goal" aria-label="Frame rate to hold">${['30','40','60'].map(x => `<option${x === goal ? ' selected' : ''}>${x}</option>`).join('')}</select> fps</b><small>Lowers crowds, traffic and distance when it dips (new)</small></div></div></div>
+    ${mine.length ? `<div class="chips"><small>Yours</small>${chips()}</div>` : ''}</section></div>`
+}
+const chips = () => mine.map(m => `<span class="chip${m.id === active ? ' on' : ''}"><button type="button" data-use="${m.id}">${esc(m.name)}</button><button type="button" data-del="${m.id}" aria-label="Delete ${esc(m.name)}">×</button></span>`).join('')
+
+function tune() {
+  const q = query.trim().toLowerCase(), diff = new Set(changed().map(d => d.key)), z = size()
+  const see = S.filter(s => advanced || s.level === 's'), groups = [...new Set(see.map(s => s.group))]
+  if (!groups.includes(group)) group = groups[0]
+  const list = see.filter(s => q ? (s.label + s.desc + s.key).toLowerCase().includes(q) : s.group === group)
+  return `<div class="page"><div class="top"><h1>Tune</h1><small>Based on ${esc(source().name)}</small>${diff.size ? `<button class="btn" type="button" data-act="save">Save as mine</button><button class="link" type="button" data-use="${esc(active)}">Undo all changes</button>` : ''}<input id="q" type="search" placeholder="Search settings" aria-label="Search settings" value="${esc(query)}"></div>
+  <div class="split"><div class="stick"><div class="stage"><canvas role="img" aria-label="Preview of your settings"></canvas></div><small>Draws ${z.rw} × ${z.rh}, shows ${z.w} × ${z.h}. Illustration, not game footage.</small><div class="chips">${chips()}</div></div>
+  <div>${q ? '' : `<div class="tabs" style="margin-top:0">${groups.map(g => `<button type="button" data-group="${g}" aria-pressed="${g === group}">${g}</button>`).join('')}</div>`}
+  ${!q && group === 'Untested' ? '<p class="note">The original project lists these as untested. They may do nothing.</p>' : ''}
+  ${list.map(s => `<div class="row${['seg','range'].includes(s.ctl) && allowed(s.key).length > 2 ? ' wide' : ''}"><div><span class="name">${esc(s.label)}</span>${diff.has(s.key) ? '<span class="tag">Changed</span>' : ''}${advanced ? ` <code>${s.key}</code>` : ''}${s.desc ? `<small>${esc(s.desc)}</small>` : ''}</div><div class="ctl">${control(s)}</div></div>`).join('') || '<p class="note">No setting matches that.</p>'}
+  ${advanced ? '' : '<p style="margin-top:14px"><button class="link" type="button" data-act="adv">Show advanced settings</button></p>'}</div></div></div>`
+}
+
+function overlay() {
+  return `<div class="page"><div class="top"><h1>Overlay</h1>${sw(ov.show, 'data-act="ovshow"', 'Show the overlay in game')}<span>${ov.show ? 'On' : 'Off'} in game. Press <kbd>F9</kbd> any time to hide or show it.</span></div>
+  <div class="split"><div class="stick"><div class="stage" id="stage" style="container-type:inline-size"><canvas role="img" aria-label="Street scene behind the overlay"></canvas>${osd()}</div><small>Drag the overlay to any corner. Numbers are samples.</small></div>
+  <div><div class="row"><span class="name">Corner</span><div class="spots" role="group" aria-label="Corner">${[['tl','Top left'],['tr','Top right'],['bl','Bottom left'],['br','Bottom right']].map(([p, l]) => `<button type="button" class="${p}" data-pos="${p}" aria-label="${l}" aria-pressed="${ov.pos === p}"></button>`).join('')}</div></div>
+  <div class="row"><span class="name">Text size</span><div class="ctl"><input type="range" id="ovsize" min="60" max="180" step="10" value="${ov.size}" aria-label="Text size"><output>${ov.size}%</output></div></div>
+  <div class="row"><span class="name">Background</span><div class="ctl"><input type="range" id="ovbg" min="0" max="100" step="5" value="${ov.bg}" aria-label="Background"><output>${ov.bg}%</output></div></div>
+  <h2 style="margin-top:20px">What to show</h2>
+  ${STATS.map(s => `<div class="row" style="padding:8px 0"><div><span class="name">${s.label}</span>${s.isNew ? '<span class="tag">New</span>' : ''}</div>${sw(ov.on.includes(s.id), `data-stat="${s.id}"`, s.label)}</div>`).join('')}
+  <p class="note">Stats marked New need code that isn’t in the project yet. The rest are already measured.</p></div></div></div>`
+}
+const KEYS = [['Sprint','Shift'],['Jump, handbrake','Space'],['Weapon wheel','Tab'],['Focus','Caps Lock'],['Quick throw','G'],['Swap shoulder','X'],['Headlights','H'],['Aim from a vehicle','Right mouse'],['Overlay','F9']]
+const controls = () => `<div class="page" style="max-width:720px"><h1>Controls</h1><p style="color:var(--soft);margin:6px 0 10px">Some of the default keys. Rebinding comes over from the current launcher.</p>${KEYS.map(([a, k]) => `<div class="row"><span class="name">${a}</span><kbd>${k}</kbd></div>`).join('')}</div>`
+const mods = () => `<div class="page" style="max-width:720px"><h1>Mods</h1><p class="note" style="margin-bottom:14px">No mods yet. Pick a folder and each mod gets its own switch.</p><button class="btn" type="button" data-act="mock">Add a mod folder</button></div>`
+const check = () => `<div class="page" style="max-width:720px"><h1>PC check</h1><p style="color:var(--soft);margin:6px 0 10px">Example results for the PC picked at the top.</p>${[['Graphics card', `${pc.card}, ${pc.vram} GB`, pc.vendor === 'nvidia' ? 'Good' : 'Support is experimental'],['Processor', `${pc.cpu}, ${pc.threads} threads`, 'Good'],['Memory', `${pc.ram} GB`, pc.ram > 16 ? 'Good' : 'Close other apps first'],['Windows page file', 'Managed by Windows', 'Good']].map(([a, b, c]) => `<div class="row"><div><span class="name">${a}</span><small>${esc(b)}</small></div><span${c === 'Good' ? '' : ' style="color:var(--tint)"'}>${c}</span></div>`).join('')}</div>`
+const PAGES = {Home:home, Tune:tune, Overlay:overlay, Controls:controls, Mods:mods, 'PC check':check}
+
+const redraw = () => document.querySelectorAll('canvas').forEach(street)
+const sizes = new ResizeObserver(redraw)
+function draw(top) {
+  const f = document.activeElement?.id, y = $('main').scrollTop
+  $('logo').textContent = name
+  $('simple').ariaPressed = String(!advanced); $('adv').ariaPressed = String(advanced)
+  $('dock').innerHTML = Object.keys(PAGES).map(t => `<button type="button" data-tab="${t}"${t === tab ? ' aria-current="page"' : ''}>${t}</button>`).join('')
+  $('main').innerHTML = PAGES[tab]()
+  $('main').scrollTop = top ? 0 : y
+  if (f && $(f)) { $(f).focus(); if (f === 'q') $('q').setSelectionRange(query.length, query.length) }
+  sizes.disconnect(); document.querySelectorAll('canvas').forEach(c => sizes.observe(c.parentNode)); redraw()
+}
+let timer
+function toast(text, undo) {
+  $('toast').firstElementChild.textContent = text; $('toast').lastElementChild.hidden = !undo; $('toast').hidden = false
+  clearTimeout(timer); timer = setTimeout(() => $('toast').hidden = true, 5000)
+}
+const remember = () => past = {values:{...values}, active, mine:[...mine]}
+function use(id) { remember(); active = id; values = {...source().v}; draw(); toast(`${source().name} applied`, true) }
+function change(key, v) { remember(); values[key] = v; if (!allowed('frame_generation').includes(values.frame_generation)) values.frame_generation = 'off'; draw() }
+function setOv(patch) { ov = {...ov, ...patch}; store('ov', ov); draw() }
+function setAdv(on) { advanced = on; store('adv', on); draw() }
+
+document.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return
+  const d = b.dataset
+  if (d.tab) { tab = d.tab; draw(true) }
+  else if (d.group) { group = d.group; draw() }
+  else if (d.use) use(d.use)
+  else if (d.set) change(d.set, d.v)
+  else if (d.flip) change(d.flip, !values[d.flip])
+  else if (d.accent) { accent = d.accent; store('accent', accent); paint() }
+  else if (d.pos) setOv({pos:d.pos})
+  else if (d.stat) setOv({on:ov.on.includes(d.stat) ? ov.on.filter(x => x !== d.stat) : [...ov.on, d.stat]})
+  else if (d.del) { remember(); const m = mine.find(x => x.id === d.del); mine = mine.filter(x => x !== m); store('mine', mine); if (active === m.id) { active = recommend(pc); values = {...source().v} } draw(); toast(`${m.name} deleted`, true) }
+  else if (d.act === 'ovshow') setOv({show:!ov.show})
+  else if (d.act === 'auto') { auto = !auto; draw() }
+  else if (d.act === 'adv' || b.id === 'adv') setAdv(true)
+  else if (b.id === 'simple') setAdv(false)
+  else if (d.act === 'save') { remember(); const m = {id:'m' + Date.now(), name:'My preset ' + (mine.length + 1), v:{...values}}; mine = [...mine, m]; active = m.id; store('mine', mine); draw(); toast(`Saved as ${m.name}`, true) }
+  else if (d.act === 'mock') toast('Prototype: the real launcher opens a folder picker here')
+  else if (b.id === 'go') toast('Prototype: the real launcher starts the game here')
+  else if (b.parentNode.id === 'toast' && past) { ({values, active, mine} = past); store('mine', mine); past = null; $('toast').hidden = true; draw() }
+})
+document.addEventListener('input', e => {
+  const t = e.target
+  if (t.id === 'q') { query = t.value; draw() }
+  else if (t.id === 'any') { accent = t.value; store('accent', accent); const s = document.documentElement.style; s.setProperty('--accent', accent) }
+  else if (t.id === 'ovsize' || t.id === 'ovbg') {
+    ov[t.id === 'ovsize' ? 'size' : 'bg'] = +t.value; store('ov', ov); t.nextElementSibling.textContent = t.value + '%'
+    $('osd')?.remove(); $('stage').insertAdjacentHTML('beforeend', osd())
+  }
+  else if (t.dataset.list) { values[t.dataset.in] = def[t.dataset.in].choices[t.value]; t.nextElementSibling.textContent = say(values[t.dataset.in]); redraw() }
+})
+document.addEventListener('change', e => {
+  const t = e.target
+  if (t.id === 'pc') { pc = PCS.find(p => p.id === t.value); active = recommend(pc); values = {...source().v}; past = null; $('toast').hidden = true; draw() }
+  else if (t.id === 'nm') { name = t.value; store('name', name); draw() }
+  else if (t.id === 'goal') { goal = t.value }
+  else if (t.id === 'any') paint()
+  else if (t.dataset.list) draw()
+  else if (t.dataset.in) change(t.dataset.in, t.value)
+})
+document.addEventListener('pointerdown', e => {
+  const o = e.target.closest('#osd'); if (!o) return
+  e.preventDefault(); o.classList.add('drag')
+  const x0 = e.clientX, y0 = e.clientY
+  const move = m => o.style.transform = `translate(${m.clientX - x0}px,${m.clientY - y0}px)`
+  const stop = () => { removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', cancel) }
+  const cancel = () => { stop(); draw() }
+  const up = () => { stop(); const a = o.getBoundingClientRect(), s = $('stage').getBoundingClientRect(); setOv({pos:(a.top + a.height / 2 < s.top + s.height / 2 ? 't' : 'b') + (a.left + a.width / 2 < s.left + s.width / 2 ? 'l' : 'r')}) }
+  addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('pointercancel', cancel)
+})
+
+$('nm').innerHTML = NAMES.map(n => `<option${n === name ? ' selected' : ''}>${n}</option>`).join('')
+$('pc').innerHTML = PCS.map(p => `<option value="${p.id}">${esc(p.label)}</option>`).join('')
+paint(); draw()
+}
+</script>
+</body>
+</html>

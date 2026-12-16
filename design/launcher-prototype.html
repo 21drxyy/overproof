@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Launcher prototype</title>
+<!-- Clickable mock-up. It saves nothing to the game and starts nothing.
+     Setting keys and choices match launcher/src/controls.ts and crates/larp-game/src/settings.rs. -->
+<style>
+@font-face{font-family:Archivo;src:url(../launcher/src/fonts/archivo-latin.woff2) format("woff2");font-weight:100 900;font-stretch:62% 125%}
+:root{color-scheme:dark;--bg:#0f2a2f;--rail:#0b2125;--panel:#163a40;--raise:#1f4a51;--line:#2b5a61;--ink:#f1f7f5;--soft:#b3cdca;--accent:#ff7d66;--on:#2a0a04;--warn:#ffd08a;--ice:#8fd6d8}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 Archivo,"Segoe UI",sans-serif;display:grid;grid-template-rows:auto 1fr auto;overflow:hidden}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+h1,h2,h3,p{margin:0}
+h1{font-size:34px;line-height:1.05;font-weight:700;font-stretch:88%}
+h2{font-size:18px;font-weight:650}
+small{font-size:13px;color:var(--soft)}
+[hidden]{display:none!important}
+
+/* prototype strip: not part of the launcher */
+.proto{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:var(--ink);color:#12302f;padding:6px 16px;font-size:13px}
+.proto select{background:#fff;color:#12302f;border:1px solid #7b9a97;border-radius:5px;padding:4px 6px}
+.proto span:last-child{margin-left:auto}
+
+.app{display:grid;grid-template-columns:196px 1fr;min-height:0}
+nav{background:var(--rail);padding:20px 12px;display:flex;flex-direction:column;gap:4px;overflow:auto}
+.brand{font-size:21px;font-weight:750;font-stretch:88%;padding:0 12px 18px}
+nav button{background:none;border:0;border-radius:8px;text-align:left;padding:10px 12px;color:var(--soft);display:flex;justify-content:space-between}
+nav button:hover{color:var(--ink);background:var(--bg)}
+nav button[aria-current=page]{background:var(--panel);color:var(--ink);font-weight:650}
+nav .badge{background:var(--warn);color:#3a2500;border-radius:9px;font-size:13px;font-weight:700;padding:0 7px}
+.mode{margin-top:auto;padding:12px;border-top:1px solid var(--line);display:grid;gap:6px}
+main{overflow:auto;padding:26px clamp(16px,3vw,36px)}
+main>*{max-width:1120px}
+
+.seg{display:inline-flex;background:var(--rail);border-radius:8px;padding:3px;flex-wrap:wrap}
+.seg button{background:none;border:0;border-radius:6px;padding:6px 12px;color:var(--soft)}
+.seg button:hover{color:var(--ink)}
+.seg button[aria-pressed=true]{background:var(--ink);color:#12302f;font-weight:650}
+.mode .seg{flex-wrap:nowrap}.mode .seg button{flex:1;padding:6px 8px;font-size:14px}
+.btn{background:var(--raise);border:1px solid var(--line);border-radius:8px;padding:8px 14px}
+.btn:hover{border-color:var(--soft)}
+.btn.main{background:var(--accent);border-color:var(--accent);color:var(--on);font-weight:700}
+.link{background:none;border:0;padding:0;color:var(--ice);text-decoration:underline;text-underline-offset:3px}
+
+/* play */
+.specs{display:flex;flex-wrap:wrap;gap:4px 22px;margin:10px 0 22px;color:var(--soft)}
+.specs b{color:var(--ink);font-weight:600}
+.play{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:28px;align-items:start}
+.presets{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.presets button{background:var(--panel);border:2px solid transparent;border-radius:10px;padding:12px;text-align:left;display:grid;gap:2px;align-content:start;min-height:112px}
+.presets button:hover{background:var(--raise)}
+.presets button[aria-pressed=true]{border-color:var(--accent);background:var(--raise)}
+.presets b{font-size:17px}
+.pick{color:var(--accent);font-size:13px;font-weight:700}
+.ends{display:flex;justify-content:space-between;margin:6px 2px 18px}
+.screen{position:relative;aspect-ratio:16/9;border-radius:10px;background:repeating-linear-gradient(0deg,#1b444b 0 1px,transparent 1px 18px),repeating-linear-gradient(90deg,#1b444b 0 1px,transparent 1px 18px),var(--rail);overflow:hidden}
+.screen i{position:absolute;left:0;bottom:0;background:var(--accent);border-top-right-radius:6px;transition:width .25s,height .25s}
+.screen p{position:absolute;font-size:13px;line-height:1.3;font-weight:650}
+.screen .in{left:12px;bottom:10px;color:var(--on)}
+.screen .out{right:12px;top:10px;text-align:right}
+.why{list-style:none;margin:0;padding:0}
+.why li{display:grid;grid-template-columns:130px 1fr;gap:12px;padding:9px 0;border-top:1px solid var(--line)}
+.why li:first-child{border:0}
+.why span{color:var(--soft)}
+.why b{font-weight:650;display:block}
+.mine{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;align-items:center}
+.mine .chip{display:inline-flex;background:var(--panel);border-radius:8px;overflow:hidden;border:2px solid transparent}
+.mine .chip.on{border-color:var(--accent)}
+.mine .chip button{background:none;border:0;padding:7px 11px}
+.mine .chip button:hover{background:var(--raise)}
+.bar{background:var(--rail);border-top:1px solid var(--line);padding:12px clamp(16px,3vw,36px);display:flex;gap:18px;align-items:center}
+.bar .go{margin-left:auto;font-size:18px;padding:11px 42px}
+
+/* settings */
+.head{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin-bottom:18px}
+.head input{margin-left:auto;background:var(--rail);border:1px solid var(--line);border-radius:8px;padding:9px 12px;width:min(260px,100%)}
+.group{margin:22px 0 4px;display:flex;gap:10px;align-items:baseline}
+.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,auto);gap:6px 24px;align-items:center;padding:13px 0;border-top:1px solid var(--line)}
+.row .ctl{display:flex;gap:10px;align-items:center;justify-content:flex-end;flex-wrap:wrap}
+.row select,.row input[type=number],.row input[type=text]{background:var(--rail);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-width:150px}
+.row input[type=range]{accent-color:var(--accent);width:170px}
+.row output{min-width:46px;text-align:right;font-variant-numeric:tabular-nums}
+.row .name{font-weight:600}
+.tag{font-size:13px;color:var(--ice);margin-left:8px;font-weight:500}
+.tag.warn{color:var(--warn)}
+code{font:13px Consolas,monospace;color:var(--soft)}
+.note{background:var(--panel);border-radius:10px;padding:14px 16px;margin-top:16px}
+.empty{background:var(--panel);border-radius:12px;padding:34px;display:grid;gap:10px;justify-items:start;margin-top:18px}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--ice);margin-right:10px}
+.dot.warn{background:var(--warn)}
+#toast{position:fixed;left:50%;bottom:86px;transform:translateX(-50%);background:var(--ink);color:#12302f;border-radius:9px;padding:10px 16px;display:flex;gap:16px;box-shadow:0 8px 30px #0008}
+#toast button{background:none;border:0;padding:0;font-weight:700;color:#a3301b}
+@media(max-width:900px){.play{grid-template-columns:minmax(0,1fr)}.presets{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:620px){.app{grid-template-columns:1fr;grid-template-rows:auto 1fr}nav{flex-direction:row;padding:8px}.brand,.mode small{display:none}.mode{margin:0;padding:0;border:0}.row{grid-template-columns:1fr}.row .ctl{justify-content:flex-start}.bar small{display:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="proto">
+  <label for="pc">Prototype. Pretend this PC is:</label>
+  <select id="pc"></select>
+  <span>Nothing here touches the game or your files</span>
+</div>
+<div class="app">
+  <nav aria-label="Main">
+    <div class="brand" id="brand"></div>
+    <div id="tabs" style="display:contents"></div>
+    <div class="mode">
+      <div class="seg" role="group" aria-label="Mode">
+        <button id="simple" type="button">Simple</button><button id="adv" type="button">Advanced</button>
+      </div>
+      <small id="modehint"></small>
+    </div>
+  </nav>
+  <main id="main" tabindex="-1"></main>
+</div>
+<footer class="bar">
+  <div><b id="now"></b><br><small id="nowsub"></small></div>
+  <button class="btn main go" id="go" type="button">Play</button>
+</footer>
+<div id="toast" role="status" hidden><span></span><button type="button">Undo</button></div>
+
+<script>
+{
+// Change this one line when the fork has a name.
+const APP_NAME = 'Your fork'
+
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
+const $ = id => document.getElementById(id)
+
+// "gpu" is a speed class: 1 entry level, 2 mid, 3 fast. The real launcher would derive it from the card name.
+const PCS = [
+  {id:'this', label:'This PC (RTX 2070, Ryzen 5 5600G)', card:'GeForce RTX 2070', vendor:'nvidia', rtx:true, vram:8, cpu:'Ryzen 5 5600G', threads:12, ram:64, gpu:2},
+  {id:'gtx', label:'Budget PC (GTX 1650, 4 cores)', card:'GeForce GTX 1650', vendor:'nvidia', rtx:false, vram:4, cpu:'Core i3-10100F', threads:8, ram:16, gpu:1},
+  {id:'rx', label:'Older mid-range (RX 6600, 6 cores)', card:'Radeon RX 6600', vendor:'amd', rtx:false, vram:8, cpu:'Ryzen 5 3600', threads:12, ram:16, gpu:2},
+  {id:'rtx6', label:'Gaming laptop (RTX 3060 6 GB)', card:'GeForce RTX 3060 Laptop', vendor:'nvidia', rtx:true, vram:6, cpu:'Core i5-11400H', threads:12, ram:16, gpu:2},
+  {id:'arc', label:'Intel build (Arc A750)', card:'Arc A750', vendor:'intel', rtx:false, vram:8, cpu:'Core i5-12400F', threads:12, ram:32, gpu:2},
+  {id:'fast', label:'Fast PC (RTX 4070 Ti Super)', card:'GeForce RTX 4070 Ti Super', vendor:'nvidia', rtx:true, vram:16, cpu:'Ryzen 7 7800X3D', threads:16, ram:32, gpu:3},
+]
+
+const MODES = {'native':1,'ultra quality':.77,'quality':2/3,'balanced':.58,'performance':.5,'ultra performance':1/3}
+const pct = (...n) => n.map(v => v + '%')
+const DENS = pct(0,10,25,40,50,65,75,85,100,125,150)
+const Q = ['default','low','medium','high','ultra']
+
+// [key, label, plain description, control, choices, group, level]
+// level: s = simple and advanced, a = advanced only, u = advanced, marked untested upstream
+const S = [
+  ['resolution','Resolution','Size of the picture sent to your screen.','select',['1280x720','1280x800','1664x936','1680x1050','1920x1080','1920x1200','2560x1440','2560x1600','3440x1440','3840x2160','3840x2400'],'Picture','s'],
+  ['display_mode','Window','Alt+Enter also switches this while you play.','seg',['borderless','windowed'],'Picture','s'],
+  ['frame_rate','Frame rate limit','A lower limit you can hold feels smoother than a higher one you can’t.','seg',['30','40','60'],'Picture','s'],
+  ['texture_detail','Texture detail','Lower this first if textures stay blurry or black. It frees the most video memory.','seg',['full','1 level down','2 levels down'],'Picture','s'],
+  ['motion_blur','Motion blur','Blurs fast movement.','toggle',null,'Picture','s'],
+  ['hdr','HDR','Turn on HDR in Windows first.','toggle',null,'Picture','a'],
+  ['console','Console profile','Series S uses much less video memory. Series X shows more detail.','seg',['series-s','series-x'],'Picture','a'],
+  ['upscaler','Upscaler','Draws fewer pixels, then rebuilds the full picture. The biggest single speed-up.','seg',['dlss','fsr','xess','off'],'Upscaling','s'],
+  ['upscaler_mode','Upscaler quality','Lower modes draw fewer pixels and run faster.','select',Object.keys(MODES),'Upscaling','s'],
+  ['upscaler_sharpening','Sharpening','Brings back edge detail after upscaling.','range',['off','0.1','0.2','0.3','0.4','0.5','0.6','0.7','0.8','0.9','1'],'Upscaling','a'],
+  ['frame_generation','Frame generation','Adds in-between frames. Looks smoother, but uses video memory and adds input delay.','seg',['off','2x','3x','4x'],'Upscaling','a'],
+  ['reflex','NVIDIA Reflex','Cuts the delay between your input and the screen.','seg',['off','on','boost'],'Upscaling','a'],
+  ['draw_scale','Draw distance','Fewer far-away objects means less work for your processor.','range',pct(20,30,40,50,60,70,80,90,100,125,150),'World','s'],
+  ['crowd_density','Pedestrians','Fewer people helps most in busy streets.','range',DENS,'World','s'],
+  ['traffic_density','Traffic','Fewer cars helps most in busy streets.','range',DENS,'World','s'],
+  ['prepareMode','Shader preparation','Full takes longest before the first launch and stutters least.','seg',['full','balanced','fast'],'Engine','a'],
+  ['subrenderWorkers','Rendering threads','The game was built for 5. More can help processors with many threads.','seg',['5','6','7','8'],'Engine','a'],
+  ['asyncCompute','Async compute','Turn off if your graphics driver crashes.','toggle',null,'Engine','a'],
+  ['lazyPipelines','Compile shaders while playing','Starts sooner, stutters more in new areas.','toggle',null,'Engine','a'],
+  ['cardBudget','Video memory limit (MB)','Leave empty for automatic.','number',null,'Engine','a'],
+  ['perfOverlay','Performance overlay','F9 shows it in game.','toggle',null,'Engine','a'],
+  ['directional_shadow_quality','Sun shadows','','select',Q,'Raw quality options','u'],
+  ['local_shadow_quality','Local light shadows','','select',Q,'Raw quality options','u'],
+  ['rt_local_shadows','Ray-traced local shadows','','select',Q,'Raw quality options','u'],
+  ['bvh_quality','Ray-tracing structure','','select',Q,'Raw quality options','u'],
+  ['volumetrics_quality','Fog and light shafts','','select',Q,'Raw quality options','u'],
+  ['water_quality','Water','','select',Q,'Raw quality options','u'],
+  ['reflection_quality','Reflections','','select',Q,'Raw quality options','u'],
+  ['particle_quality','Particles','','select',Q,'Raw quality options','u'],
+  ['tree_quality','Trees','','select',Q,'Raw quality options','u'],
+].map(([key,label,desc,ctl,choices,group,level]) => ({key,label,desc,ctl,choices,group,level}))
+const def = Object.fromEntries(S.map(s => [s.key, s]))
+
+const BASE = {resolution:'1920x1080',display_mode:'borderless',frame_rate:'60',texture_detail:'full',motion_blur:true,hdr:false,console:'series-s',upscaler:'fsr',upscaler_mode:'quality',upscaler_sharpening:'0.2',frame_generation:'off',reflex:'on',draw_scale:'100%',crowd_density:'100%',traffic_density:'100%',prepareMode:'full',subrenderWorkers:'8',asyncCompute:true,lazyPipelines:false,cardBudget:'',perfOverlay:false}
+for (const s of S) if (s.level === 'u') BASE[s.key] = 'default'
+
+const PRESETS = [
+  {id:'fastest', name:'Fastest', blurb:'Every speed-up on', set:{upscaler_mode:'ultra performance',draw_scale:'50%',crowd_density:'40%',traffic_density:'40%',motion_blur:false,frame_rate:'60'}},
+  {id:'smooth', name:'Smooth', blurb:'Speed first, still sharp enough', set:{upscaler_mode:'performance',draw_scale:'70%',crowd_density:'65%',traffic_density:'65%',frame_rate:'60'}},
+  {id:'balanced', name:'Balanced', blurb:'Close to the console look', set:{upscaler_mode:'quality',draw_scale:'90%',crowd_density:'85%',traffic_density:'85%',frame_rate:'60'}},
+  {id:'best', name:'Best looking', blurb:'For fast PCs', set:{upscaler_mode:'ultra quality',draw_scale:'100%',frame_rate:'60'}},
+]
+
+// A preset is the same idea on every PC. The PC then limits or swaps what it can't handle.
+function build(preset, pc) {
+  const v = {...BASE, ...preset.set}, why = {}
+  const up = pc.rtx ? 'dlss' : pc.vendor === 'intel' ? 'xess' : 'fsr'
+  v.upscaler = up
+  why.upscaler = up === 'dlss' ? 'Your RTX card has the hardware for it' : up === 'xess' ? 'Made for Intel Arc' : pc.vendor === 'nvidia' ? 'GTX cards can’t run DLSS' : 'Runs well on Radeon'
+  if (pc.vendor !== 'nvidia') v.reflex = 'off'
+  if (pc.vram < 7) { v.texture_detail = '2 levels down'; why.texture_detail = `Your card has ${pc.vram} GB of video memory` }
+  else if (pc.vram < 11 && preset.id === 'fastest') { v.texture_detail = '1 level down'; why.texture_detail = 'Leaves room in video memory' }
+  if (pc.vram >= 12 && preset.id === 'best') { v.console = 'series-x'; why.console = `${pc.vram} GB of video memory is enough for it` }
+  if (pc.threads <= 8) { v.subrenderWorkers = '5'; why.subrenderWorkers = `Your processor has ${pc.threads} threads` }
+  if (pc.ram <= 16) { v.prepareMode = 'balanced'; why.prepareMode = `Gentler on ${pc.ram} GB of memory` }
+  return {v, why}
+}
+const recommend = pc => pc.gpu === 1 || pc.vram < 5 || pc.threads <= 4 ? 'fastest' : pc.gpu === 3 && pc.threads >= 12 && pc.vram >= 12 ? 'best' : pc.gpu === 3 ? 'balanced' : 'smooth'
+
+const load = (k, d) => { try { return JSON.parse(localStorage.getItem('proto-' + k)) ?? d } catch { return d } }
+const store = (k, v) => { try { localStorage.setItem('proto-' + k, JSON.stringify(v)) } catch {} }
+
+let pc = PCS[0], tab = 'Play', advanced = load('adv', false), mine = load('mine', []), query = ''
+let active = recommend(pc), values = build(PRESETS.find(p => p.id === active), pc).v, past = null
+
+const same = (a, b) => S.every(s => String(a[s.key]) === String(b[s.key]))
+const source = () => {
+  const p = PRESETS.find(x => x.id === active)
+  if (p) return {name:p.name, v:build(p, pc).v}
+  const m = mine.find(x => x.id === active)
+  return m ? {name:m.name, v:m.v} : null
+}
+const changed = () => { const s = source(); return s ? S.filter(d => String(s.v[d.key]) !== String(values[d.key])) : [] }
+const size = () => {
+  const [w, h] = values.resolution.split('x').map(Number), k = values.upscaler === 'off' ? 2/3 : MODES[values.upscaler_mode]
+  return {w, h, k, rw:Math.round(w * k), rh:Math.round(h * k)}
+}
+const say = v => v === true ? 'On' : v === false ? 'Off' : ({dlss:'DLSS',fsr:'FSR',xess:'XeSS','series-s':'Series S','series-x':'Series X','':'Automatic'}[v] ?? (/^[a-z]/.test(v) ? v[0].toUpperCase() + v.slice(1) : v))
+
+let timer
+function toast(text, undo) {
+  $('toast').firstElementChild.textContent = text
+  $('toast').lastElementChild.hidden = !undo
+  $('toast').hidden = false
+  clearTimeout(timer); timer = setTimeout(() => $('toast').hidden = true, 5000)
+}
+function remember() { past = {values:{...values}, active, mine:[...mine]} }
+function use(id) {
+  remember(); active = id; values = {...source().v}
+  draw(); toast(`${source().name} applied`, true)
+}
+
+const seg = (key, opts) => `<div class="seg" role="group" aria-label="${esc(def[key].label)}">${opts.map(o => `<button type="button" data-set="${key}" data-v="${esc(o)}" aria-pressed="${String(values[key]) === o}">${esc(say(o))}</button>`).join('')}</div>`
+function allowed(key) {
+  let c = def[key].choices
+  if (key === 'upscaler') c = c.filter(x => x !== 'dlss' || pc.rtx)
+  if (key === 'frame_generation' && values.upscaler !== 'dlss' && !(values.upscaler === 'xess' && pc.vendor === 'intel')) c = ['off','2x']
+  return c
+}
+function control(s) {
+  const v = values[s.key], id = 'f-' + s.key
+  if (s.ctl === 'seg') return seg(s.key, allowed(s.key))
+  if (s.ctl === 'toggle') return `<div class="seg" role="group" aria-label="${esc(s.label)}"><button type="button" data-set="${s.key}" data-b="0" aria-pressed="${!v}">Off</button><button type="button" data-set="${s.key}" data-b="1" aria-pressed="${!!v}">On</button></div>`
+  if (s.ctl === 'select') return `<select id="${id}" data-in="${s.key}" aria-label="${esc(s.label)}">${s.choices.map(c => `<option value="${c}"${c === v ? ' selected' : ''}>${esc(say(c))}</option>`).join('')}</select>`
+  if (s.ctl === 'range') return `<input id="${id}" type="range" data-in="${s.key}" data-list="1" aria-label="${esc(s.label)}" min="0" max="${s.choices.length - 1}" value="${s.choices.indexOf(v)}" aria-valuetext="${esc(say(v))}"><output>${esc(say(v))}</output>`
+  return `<input id="${id}" type="number" min="1" data-in="${s.key}" aria-label="${esc(s.label)}" placeholder="Automatic" value="${esc(v)}">`
+}
+
+function play() {
+  const rec = recommend(pc), z = size(), src = source(), diff = changed()
+  const p = PRESETS.find(x => x.id === active), why = p ? build(p, pc).why : {}
+  const keys = ['upscaler_mode','upscaler','texture_detail','draw_scale','crowd_density','console','subrenderWorkers','prepareMode'].filter(k => why[k] || ['upscaler_mode','draw_scale','crowd_density'].includes(k)).slice(0, advanced ? 8 : 5)
+  const note = {upscaler_mode:'Sets how many pixels your card draws', draw_scale:'Less work for your processor', crowd_density:'Busy streets are the slowest places'}
+  return `<h1>${active === rec && !diff.length ? 'Ready for your PC' : src && !diff.length ? esc(src.name) + ' is on' : 'Your own mix'}</h1>
+  <p class="specs"><span><b>${esc(pc.card)}</b> ${pc.vram} GB</span><span><b>${esc(pc.cpu)}</b> ${pc.threads} threads</span><span><b>${pc.ram} GB</b> memory</span></p>
+  <div class="play"><section>
+    <div class="presets">${PRESETS.map(x => `<button type="button" data-use="${x.id}" aria-pressed="${active === x.id && !diff.length}"><b>${x.name}</b><small>${x.blurb}</small>${x.id === rec ? '<span class="pick">Best for your PC</span>' : ''}</button>`).join('')}</div>
+    <div class="ends"><small>More speed</small><small>More detail</small></div>
+    <ul class="why">${keys.map(k => `<li><span>${esc(def[k].label)}</span><div><b>${esc(say(values[k]))}</b><small>${esc(String(values[k]) === String(src?.v[k]) ? why[k] ?? note[k] : 'You changed this')}</small></div></li>`).join('')}</ul>
+  </section><section>
+    <div class="screen" role="img" aria-label="The game draws ${z.rw} by ${z.rh} and is upscaled to ${z.w} by ${z.h}"><i style="width:${z.k * 100}%;height:${z.k * 100}%"></i><p class="in">Drawn by your card<br>${z.rw} × ${z.rh}</p>${z.k < .9 ? `<p class="out">On your screen<br>${z.w} × ${z.h}</p>` : ''}</div>
+    <p style="margin-top:12px">Your card draws <b>${Math.round(z.k * z.k * 100)}%</b> of the pixels. ${values.upscaler === 'off' ? 'The game’s own upscaler' : esc(say(values.upscaler))} rebuilds the rest.</p>
+    <div class="mine">${mine.map(m => `<span class="chip${active === m.id && !diff.length ? ' on' : ''}"><button type="button" data-use="${m.id}">${esc(m.name)}</button><button type="button" data-del="${m.id}" aria-label="Delete ${esc(m.name)}">×</button></span>`).join('')}
+      ${diff.length ? `<button class="btn" type="button" data-act="save">Save as my preset</button><button class="link" type="button" data-act="revert">Undo my ${diff.length} change${diff.length > 1 ? 's' : ''}</button>` : '<button class="link" type="button" data-tab="Settings">Fine-tune this preset</button>'}</div>
+  </section></div>`
+}
+
+function settings() {
+  const q = query.trim().toLowerCase(), diff = new Set(changed().map(d => d.key))
+  const all = S.filter(s => (advanced || s.level === 's') && (!q || (s.label + s.desc + s.key + s.group).toLowerCase().includes(q)))
+  const hidden = advanced ? 0 : S.filter(s => s.level !== 's' && (!q || (s.label + s.desc + s.key).toLowerCase().includes(q))).length
+  const groups = [...new Set(all.map(s => s.group))]
+  return `<div class="head"><h1>Settings</h1>${diff.size ? `<button class="link" type="button" data-act="revert">Back to ${esc(source().name)}</button>` : ''}<input id="q" type="search" placeholder="Search settings" aria-label="Search settings" value="${esc(query)}"></div>
+  ${groups.map(g => `<div class="group"><h2>${g}</h2>${g === 'Raw quality options' ? '<small>The original project lists these as untested. They may do nothing.</small>' : ''}</div>${all.filter(s => s.group === g).map(s => `<div class="row"><div><span class="name">${esc(s.label)}</span>${diff.has(s.key) ? '<span class="tag">Changed</span>' : ''}${s.level === 'u' ? '<span class="tag warn">Untested</span>' : ''}<br><small>${esc(s.desc)}</small>${advanced ? ` <code>${s.key}</code>` : ''}</div><div class="ctl">${control(s)}</div></div>`).join('')}`).join('') || '<p>No setting matches that.</p>'}
+  ${hidden ? `<p class="note">${hidden} more ${q ? 'matches are' : 'settings are'} in Advanced. <button class="link" type="button" data-act="adv">Show them</button></p>` : ''}`
+}
+
+const checks = () => [
+  [pc.vendor === 'nvidia', 'Graphics card', pc.vendor === 'nvidia' ? `${pc.card}, ${pc.vram} GB` : `${pc.card}. Support for this brand is still experimental.`],
+  [pc.ram > 16, 'Memory', pc.ram > 16 ? `${pc.ram} GB` : `${pc.ram} GB. Close browsers before the first shader preparation.`],
+  [true, 'Windows page file', 'Managed by Windows'],
+  [true, 'Game folder', 'Found (example)'],
+]
+function health() {
+  return `<h1>PC check</h1><p style="margin:8px 0 14px;color:var(--soft)">Example results for the PC picked at the top.</p>${checks().map(([ok, t, d]) => `<div class="row"><div><span class="dot${ok ? '' : ' warn'}"></span><span class="name">${t}</span><br><small>${esc(d)}</small></div><div class="ctl"><small>${ok ? 'Good' : 'Worth a look'}</small></div></div>`).join('')}`
+}
+const KEYS = [['Sprint','Shift'],['Jump, handbrake','Space'],['Weapon wheel','Tab'],['Focus','Caps Lock'],['Quick throw','G'],['Swap shoulder','X'],['Headlights','H'],['Aim from a vehicle','Right mouse'],['Dive','Ctrl']]
+const controls = () => `<h1>Controls</h1><p style="margin:8px 0 14px;color:var(--soft)">Some of today’s default keys. Rebinding moves over from the current launcher.</p>${KEYS.map(([a, k]) => `<div class="row"><span class="name">${a}</span><code style="font-size:15px;color:var(--ink)">${k}</code></div>`).join('')}`
+const mods = () => `<h1>Mods</h1><div class="empty"><h2>No mods yet</h2><p>Drop a mod folder here, or pick one. Each mod gets its own on and off switch.</p><button class="btn" type="button" data-act="mock">Add a mod folder</button></div>`
+const log = () => `<h1>Log</h1><p class="note">The game log shows here while you play, with a button to copy it for a bug report.</p>`
+const PAGES = {Play:play, Settings:settings, Controls:controls, Mods:mods, 'PC check':health, Log:log}
+
+function draw() {
+  const focus = document.activeElement?.id, warn = checks().filter(c => !c[0]).length
+  $('tabs').innerHTML = Object.keys(PAGES).filter(t => advanced || t !== 'Log').map(t => `<button type="button" data-tab="${t}"${t === tab ? ' aria-current="page"' : ''}>${t}${t === 'PC check' && warn ? `<span class="badge">${warn}</span>` : ''}</button>`).join('')
+  $('simple').ariaPressed = String(!advanced); $('adv').ariaPressed = String(advanced)
+  $('modehint').textContent = advanced ? 'Every option, with its file name' : 'Only what most people need'
+  $('main').innerHTML = PAGES[tab]()
+  const n = changed().length, s = source()
+  $('now').textContent = s ? s.name + (n ? ` + ${n} change${n > 1 ? 's' : ''}` : '') : 'Custom'
+  const z = size(); $('nowsub').textContent = `${say(values.upscaler)}, ${z.w} × ${z.h}, up to ${values.frame_rate} fps`
+  if (focus && $(focus)) { $(focus).focus(); if (focus === 'q') $('q').setSelectionRange(query.length, query.length) }
+}
+function change(key, v) {
+  remember(); values[key] = v
+  if (!allowedOk('frame_generation')) values.frame_generation = 'off'
+  draw()
+}
+const allowedOk = k => allowed(k).includes(String(values[k]))
+function setAdvanced(on) { advanced = on; store('adv', on); if (!on && tab === 'Log') tab = 'Play'; draw() }
+
+document.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return
+  const d = b.dataset
+  if (d.tab) { tab = d.tab; draw(); $('main').scrollTop = 0 }
+  else if (d.use) use(d.use)
+  else if (d.set) change(d.set, d.b ? d.b === '1' : d.v)
+  else if (d.del) { remember(); const m = mine.find(x => x.id === d.del); mine = mine.filter(x => x !== m); store('mine', mine); if (active === d.del) { active = recommend(pc); values = {...source().v} } draw(); toast(`${m.name} deleted`, true) }
+  else if (d.act === 'revert') use(active)
+  else if (d.act === 'adv') setAdvanced(true)
+  else if (d.act === 'mock') toast('Prototype: the real launcher opens a folder picker here')
+  else if (d.act === 'save') { remember(); const m = {id:'m' + Date.now(), name:'My preset ' + (mine.length + 1), v:{...values}}; mine = [...mine, m]; active = m.id; store('mine', mine); draw(); toast(`Saved as ${m.name}`, true) }
+  else if (b.id === 'simple') setAdvanced(false)
+  else if (b.id === 'adv') setAdvanced(true)
+  else if (b.id === 'go') toast('Prototype: the real launcher starts the game here')
+  else if (b.parentNode.id === 'toast' && past) { ({values, active, mine} = past); store('mine', mine); past = null; $('toast').hidden = true; draw() }
+})
+document.addEventListener('input', e => {
+  const t = e.target
+  if (t.id === 'q') { query = t.value; draw() }
+  else if (t.dataset.list) t.nextElementSibling.textContent = say(def[t.dataset.in].choices[t.value])
+})
+document.addEventListener('change', e => {
+  const t = e.target
+  if (t.id === 'pc') { pc = PCS.find(p => p.id === t.value); active = recommend(pc); values = {...source().v}; past = null; draw() }
+  else if (t.dataset.in) change(t.dataset.in, t.dataset.list ? def[t.dataset.in].choices[t.value] : t.value)
+})
+
+$('brand').textContent = APP_NAME
+$('pc').innerHTML = PCS.map(p => `<option value="${p.id}">${esc(p.label)}</option>`).join('')
+draw()
+}
+</script>
+</body>
+</html>

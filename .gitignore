@@ -39,3 +39,7 @@ node_modules/
 *.vkt
 *.vkt.*.partial
 /replay-output/
+
+# Obsidian per-machine state
+audit/.obsidian/
+

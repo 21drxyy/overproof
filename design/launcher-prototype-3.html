@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Launcher prototype 3</title>
+<!-- Clickable mock-up in VODKA's own look. It changes nothing in the game and starts nothing.
+     Tokens, shapes and type follow launcher/src/theme.css (ember) and shell.css.
+     The "slowing you down" figures come from this PC's launcher.log of 13 December 2026. -->
+<style>
+@font-face{font-family:Archivo;src:url(../launcher/src/fonts/archivo-latin.woff2) format("woff2");font-weight:100 900;font-stretch:62% 125%}
+@font-face{font-family:Archivo;src:url(../launcher/src/fonts/archivo-italic-latin.woff2) format("woff2");font-weight:100 900;font-stretch:62% 125%;font-style:italic}
+:root{color-scheme:dark;--frame:#0c0b0a;--page:#151311;--raise:#1f1c19;--hi:#2a2623;--well:#0c0b0a;--line:#f5f2ee17;--fg:#f5f2ee;--muted:#a89f96;--ok:#4ade80;--accent:#f97316;--on:#140900;--tint:#f97316}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--frame);color:var(--fg);font:500 14px/1.45 Archivo,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums;display:grid;grid-template:minmax(0,1fr) 72px/212px minmax(0,1fr);overflow:hidden}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+h1,h2,p,ul,ol{margin:0;padding:0}
+small{font-size:13px;color:var(--muted)}
+[hidden]{display:none!important}
+svg{flex:none}
+
+/* frame */
+aside{padding:26px 12px 14px;display:flex;flex-direction:column;overflow:auto}
+.mark{padding:0 10px 28px;display:grid;gap:8px;justify-items:start}
+.mark b{font-style:italic;font-weight:900;font-stretch:108%;font-size:24px;line-height:.86;letter-spacing:-.02em;text-transform:uppercase}
+.mark span{background:var(--accent);color:var(--on);border-radius:4px;font-size:11px;font-weight:800;padding:1px 7px}
+aside nav{display:grid;gap:3px}
+aside nav button{height:44px;padding:0 12px;border-radius:8px;display:flex;align-items:center;gap:12px;font-size:15px;font-weight:600;color:var(--muted);text-align:left}
+aside nav button:hover{background:#f5f2ee0a;color:var(--fg)}
+aside nav button[aria-current=page]{background:var(--raise);color:var(--fg);font-weight:650}
+aside nav i{margin-left:auto;font-style:normal;font-size:12px;font-weight:800;background:var(--accent);color:var(--on);border-radius:9px;padding:1px 7px}
+aside p{margin-top:auto;padding:12px;font-size:13px;color:var(--muted)}
+main{background:var(--page);border-top-left-radius:10px;overflow:auto;margin-top:32px}
+.page{max-width:980px;padding:26px 40px 30px}
+h1{font-size:30px;font-weight:800;letter-spacing:-.015em;line-height:1.08}
+h1+p{margin-top:6px;color:var(--muted);max-width:66ch}
+h2{font-size:17px;font-weight:700}
+footer{grid-column:1/-1;border-top:1px solid var(--line);display:flex;align-items:center;gap:14px;padding:0 18px 0 24px}
+footer .st{flex:1;display:flex;gap:10px;align-items:center;color:var(--muted);font-weight:600}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--ok);flex:none}
+.dot.warn{background:var(--accent)}
+
+/* controls */
+.btn{min-height:36px;padding:6px 14px;border-radius:8px;background:var(--raise);font-weight:600}
+.btn:hover{background:var(--hi)}
+.btn.main{background:var(--accent);color:var(--on);font-weight:700}
+.btn.main:hover{filter:brightness(1.1)}
+.btn.play{min-height:46px;min-width:170px;font-size:17px;font-weight:750;display:flex;gap:10px;align-items:center;justify-content:center}
+.link{color:var(--muted);font-weight:650;padding:4px 0}
+.link:hover{color:var(--tint)}
+.seg{display:inline-flex;gap:2px;padding:3px;border-radius:8px;background:var(--well)}
+.seg button{padding:5px 13px;border-radius:6px;font-weight:600;color:var(--muted);white-space:nowrap}
+.seg button:hover{color:var(--fg)}
+.seg button[aria-pressed=true]{background:var(--hi);color:var(--fg);box-shadow:inset 0 -2px var(--accent)}
+.sw{width:42px;height:24px;border-radius:12px;background:var(--hi);padding:3px;flex:none}
+.sw::before{content:"";display:block;width:18px;height:18px;border-radius:50%;background:var(--muted);transition:transform .15s}
+.sw[aria-checked=true]{background:var(--accent)}
+.sw[aria-checked=true]::before{transform:translateX(18px);background:var(--on)}
+select,input[type=search],input[type=number]{height:36px;border:1px solid transparent;border-radius:8px;background:var(--well);padding:0 12px;font-weight:600}
+input[type=range]{accent-color:var(--accent);width:180px}
+
+/* play */
+.looks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:22px 0 30px}
+.looks button{text-align:left;background:var(--raise);border-radius:10px;padding:15px 16px 14px;display:grid;gap:3px;align-content:start;box-shadow:inset 0 0 0 2px transparent}
+.looks button:hover{background:var(--hi)}
+.looks button[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--accent)}
+.looks b{font-size:18px;font-weight:750;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.looks em{font-style:normal;font-size:13px;font-weight:700;color:var(--tint)}
+.slow{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:0 40px;align-items:start}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:36px}
+.fix{display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:12px;align-items:center;padding:13px 0;border-top:1px solid var(--line)}
+.fix:first-of-type{border:0}
+.fix b{font-size:15px;font-weight:650;display:block}
+.fix.done b{color:var(--muted)}
+.fix ol{grid-column:2/-1;padding-left:18px;color:var(--muted)}
+.ring{width:20px;height:20px;border-radius:50%;border:2px solid var(--accent);display:grid;place-items:center}
+.done .ring{border-color:var(--ok);background:var(--ok);color:#07150c}
+.chart{background:var(--raise);border-radius:10px;padding:16px 18px 14px}
+.chart p{font-size:15px;font-weight:650;line-height:1.3;margin-bottom:12px}
+.chart div{margin-bottom:12px}
+.chart span{display:grid;grid-template-columns:24px minmax(0,1fr);gap:8px;align-items:center;margin-top:4px;font-size:13px;font-weight:700}
+.chart u{display:block;height:14px;border-radius:3px;background:#5c544d}
+.chart u.good{background:var(--accent)}
+
+/* settings */
+.head{display:flex;gap:12px 18px;align-items:center;flex-wrap:wrap}
+.head .r{margin-left:auto;display:flex;gap:10px;align-items:center;font-weight:600}
+.sect{margin-top:26px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 24px;align-items:center;padding:12px 0;border-top:1px solid var(--line);min-height:62px}
+.sect h2+.row{border:0}
+.row b{font-size:15px;font-weight:650}
+.row small{display:block}
+.row .ctl{display:flex;gap:12px;align-items:center;justify-content:flex-end}
+.row output{min-width:44px;text-align:right;font-weight:650}
+.hit{font-size:13px;font-weight:650;color:var(--tint);margin-left:8px}
+.colors{display:flex;gap:9px}
+.colors button,.colors label{width:26px;height:26px;border-radius:50%;background:var(--c);position:relative;cursor:pointer}
+.colors [aria-pressed=true],.colors .on{box-shadow:0 0 0 3px var(--page),0 0 0 5px var(--fg)}
+.colors label{background:conic-gradient(#f55,#fd5,#5d7,#5cf,#a7f,#f55)}
+.colors input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+
+/* overlay */
+.ov{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:28px;margin-top:20px;align-items:start}
+.stage{position:relative;aspect-ratio:16/9;border-radius:10px;overflow:hidden;container-type:inline-size}
+.stage>svg{width:100%;height:100%;display:block}
+.osd{position:absolute;font:700 3.1cqw/1.3 Unispace,Consolas,"Lucida Console",monospace;padding:.35em .6em;background:#0009;display:grid;grid-template-columns:repeat(3,auto);gap:0 1.1em;cursor:grab;touch-action:none;user-select:none}
+.osd.tl{left:0;top:0}.osd.tr{right:0;top:0}.osd.bl{left:0;bottom:0}.osd.br{right:0;bottom:0}
+.osd div{display:grid;grid-template-columns:subgrid;grid-column:1/-1;white-space:nowrap}
+.osd span{text-align:right}
+.osd sup{font-size:.55em;line-height:0;vertical-align:.62em;margin-left:.25em;display:inline-block;width:2.2em;text-align:left}
+.ov .row{min-height:44px;padding:7px 0}
+.ov .row:first-child{border:0}
+kbd{font:600 13px Consolas,monospace;background:var(--raise);border-radius:5px;padding:2px 8px;color:var(--fg)}
+
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:20px}
+.tiles button{background:var(--raise);border-radius:10px;padding:16px;text-align:left;display:grid;gap:2px}
+.tiles button:hover{background:var(--hi)}
+.tiles b{font-size:16px;font-weight:700}
+#toast{position:fixed;left:50%;bottom:88px;transform:translateX(-50%);background:var(--fg);color:#14110f;font-weight:650;border-radius:8px;padding:10px 16px;display:flex;gap:16px;z-index:3}
+#toast button{font-weight:800;text-decoration:underline}
+@media(max-width:760px){body{grid-template:auto minmax(0,1fr) 72px/minmax(0,1fr)}aside{padding:12px;gap:8px}.mark{padding:0 4px}aside p{display:none}aside nav{grid-auto-flow:column;overflow-x:auto}aside nav svg{display:none}main{margin:0}.page{padding:20px 16px}.looks,.slow,.ov,.tiles{grid-template-columns:minmax(0,1fr)}.row{grid-template-columns:minmax(0,1fr)}.row .ctl{justify-content:flex-start;flex-wrap:wrap}.seg{flex-wrap:wrap}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<aside>
+  <div class="mark"><b>Overproof</b><span>prototype</span></div>
+  <nav id="nav" aria-label="Main"></nav>
+  <p>RTX 2070<br>Ryzen 5 5600G</p>
+</aside>
+<main id="main"></main>
+<footer><div class="st" id="st"></div><button class="btn main play" id="go" type="button"><svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M4 2.3 13.5 8 4 13.7Z"/></svg>Play</button></footer>
+<div id="toast" role="status" hidden><span></span><button type="button">Undo</button></div>
+
+<script>
+{
+const $ = id => document.getElementById(id)
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
+const load = (k, d) => { try { return JSON.parse(localStorage.getItem('p3-' + k)) ?? d } catch { return d } }
+const store = (k, v) => { try { localStorage.setItem('p3-' + k, JSON.stringify(v)) } catch {} }
+
+const COLORS = [['Ember','#f97316'],['Red','#f2545b'],['Green','#4ade80'],['Blue','#4ea8ff'],['Pink','#f472b6'],['White','#f5f2ee']]
+const MODE = {'quality':2/3,'balanced':.58,'performance':.5,'ultra performance':1/3}
+const D = ['0%','10%','25%','40%','50%','65%','75%','85%','100%','125%','150%']
+const YES = {seg:[['off','Off'],['on','On']]}
+
+// key, name, plain words, control, section, advanced?, effect on speed
+const S = [
+  ['upscaler_mode','Image sharpness','How much of the picture your card draws before DLSS fills in the rest',{seg:[['ultra performance','Low'],['performance','Medium'],['balanced','High'],['quality','Highest']]},'Picture',0,'Big effect'],
+  ['texture_detail','Textures','Turn down if they stay blurry or your video memory fills up',{seg:[['2 levels down','Low'],['1 level down','Medium'],['full','High']]},'Picture',0,''],
+  ['frame_rate','Frame rate limit','Steady 30 feels better than a jumpy 45',{seg:[['30','30'],['40','40'],['60','60']]},'Picture',0,''],
+  ['motion_blur','Motion blur','',YES,'Picture',0,''],
+  ['ray_reconstruction','Ray Reconstruction','Cleaner reflections, but heavy on RTX 20 cards',YES,'Picture',0,'Big effect'],
+  ['frame_generation','Frame generation','Adds made-up frames. Feels laggy below about 40 real fps',{seg:[['off','Off'],['2x','2×'],['3x','3×'],['4x','4×']]},'Picture',0,''],
+  ['crowd_density','People','',{range:D},'The city',0,''],
+  ['traffic_density','Traffic','',{range:D},'The city',0,''],
+  ['draw_scale','Draw distance','',{range:['20%','30%','40%','50%','60%','70%','80%','90%','100%','125%','150%']},'The city',0,''],
+  ['resolution','Resolution','',{select:['1280x720','1664x936','1920x1080','2560x1440','3840x2160']},'Display',1,'Big effect'],
+  ['display_mode','Window','',{seg:[['borderless','Borderless'],['windowed','Windowed']]},'Display',1,''],
+  ['upscaler','Upscaler','',{seg:[['dlss','DLSS'],['fsr','FSR'],['xess','XeSS'],['off','Game']]},'Display',1,''],
+  ['reflex','NVIDIA Reflex','Less delay between you and the screen',{seg:[['off','Off'],['on','On'],['boost','Boost']]},'Display',1,''],
+  ['console','Console profile','',{seg:[['series-s','Series S'],['series-x','Series X']]},'Engine',1,'Big effect'],
+  ['subrenderWorkers','Rendering threads','',{seg:[['5','5'],['6','6'],['7','7'],['8','8']]},'Engine',1,''],
+  ['prepareMode','Shader preparation','',{seg:[['fast','Fast'],['balanced','Balanced'],['full','Full']]},'Engine',1,''],
+  ['cardBudget','Video memory limit (MB)','Empty means automatic',{number:1},'Engine',1,''],
+].map(([key,name,about,ctl,sect,adv,hit]) => ({key,name,about,ctl,sect,adv,hit}))
+
+// What this PC runs today, read from its settings.ini and launcher-config.json.
+const NOW = {upscaler_mode:'ultra performance',texture_detail:'full',frame_rate:'60',motion_blur:'off',ray_reconstruction:'on',frame_generation:'2x',crowd_density:'100%',traffic_density:'100%',draw_scale:'100%',resolution:'1920x1080',display_mode:'borderless',upscaler:'dlss',reflex:'on',console:'series-s',subrenderWorkers:'8',prepareMode:'full',cardBudget:''}
+const LOOKS = [
+  {id:'smooth', name:'Smooth', about:'Steady while you drive. Fewer cars and people.', set:{upscaler_mode:'performance',texture_detail:'1 level down',frame_rate:'30',ray_reconstruction:'off',frame_generation:'off',crowd_density:'50%',traffic_density:'50%',draw_scale:'70%'}},
+  {id:'balanced', name:'Balanced', about:'A fuller city, with a few more dips.', set:{upscaler_mode:'performance',texture_detail:'1 level down',frame_rate:'40',ray_reconstruction:'off',frame_generation:'off',crowd_density:'85%',traffic_density:'75%',draw_scale:'90%'}},
+  {id:'sharp', name:'Sharp', about:'Best picture. Slowest in busy streets.', set:{upscaler_mode:'quality',texture_detail:'full',frame_rate:'30',ray_reconstruction:'off',frame_generation:'off',crowd_density:'100%',traffic_density:'100%',draw_scale:'100%'}},
+]
+const FIXES = [
+  {key:'ray_reconstruction', bad:v => v === 'on', to:'off', name:'Ray Reconstruction is on', ok:'Ray Reconstruction is off', why:'Adds about 11 to 17 ms to every frame on your card', act:'Turn off'},
+  {key:'frame_generation', bad:v => v !== 'off', to:'off', name:'Frame generation is on', ok:'Frame generation is off', why:'You get 15 to 20 real fps, too few for it to feel right', act:'Turn off'},
+  {key:'texture_detail', bad:v => v === 'full', to:'1 level down', name:'Your video memory is full', ok:'Textures fit in video memory', why:'96% used while you play, then it spills over and hitches', act:'Lower textures'},
+]
+const STATS = [
+  {id:'gpuUse', name:'GPU use', row:'RTX 2070', c:'#27a25c', v:97, u:'%'},
+  {id:'gpuTemp', name:'GPU temperature', row:'RTX 2070', c:'#27a25c', v:66, u:'°C', add:1},
+  {id:'vram', name:'Video memory', row:'VRAM', c:'#27a25c', v:6773, u:'MB'},
+  {id:'cpuUse', name:'CPU use', row:'5600G', c:'#3b9be6', v:71, u:'%'},
+  {id:'ram', name:'RAM', row:'RAM', c:'#3b9be6', v:9430, u:'MB'},
+  {id:'fps', name:'FPS', row:'D3D12', c:'#d99090', v:30, u:'FPS', w:1},
+  {id:'low', name:'1% low', row:'1% Low', c:'#d99090', v:27, u:'FPS', w:1},
+]
+const icon = d => `<svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`
+const TABS = {
+  Play: icon('M4.5 2.8 13 8l-8.5 5.2Z'),
+  Settings: icon('M2 4.5h6m4 0h2M2 11.5h2m4 0h6M10 2.8v3.4M6 9.8v3.4'),
+  Overlay: icon('M2 3h12v8H2zM5.5 14h5M4.2 5.4h3.4M4.2 7.6h2'),
+  Mods: icon('M8 2 13.5 5v6L8 14 2.500 11V5ZM2.500 5 8 8l5.500-3M8 8v6'),
+  Help: icon('M8 14A6 6 0 1 0 8 2a6 6 0 0 0 0 12ZM6.300 6.200a1.800 1.800 0 1 1 2.500 1.700c-.6.2-.8.600-.8 1.100M8 11.300v.1'),
+}
+const TICK = '<svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="m2.500 6.300 2.400 2.400 4.600-5"/></svg>'
+
+let tab = 'Play', v = {...NOW}, adv = load('adv', false), accent = load('accent', COLORS[0][1]), q = '', past = null, ramOpen = false
+let ov = load('ov', {show:true, on:['gpuUse','gpuTemp','cpuUse','ram','fps'], pos:'tl'})
+
+const look = () => LOOKS.find(l => Object.entries(l.set).every(([k, x]) => v[k] === x))
+const open = () => FIXES.filter(f => f.bad(v[f.key]))
+
+function paint() {
+  const rgb = [1,3,5].map(i => parseInt(accent.slice(i, i + 2), 16))
+  const lum = c => c.map(x => (x /= 255) <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4).reduce((a, x, i) => a + x * [.2126,.7152,.0722][i], 0)
+  let t = rgb
+  while (lum(t) < .24) t = t.map(x => Math.min(255, x + (255 - x) * .12 + 1))
+  const s = document.documentElement.style
+  s.setProperty('--accent', accent); s.setProperty('--on', lum(rgb) > .18 ? '#140900' : '#fff'); s.setProperty('--tint', `rgb(${t.map(Math.round)})`)
+}
+
+function play() {
+  const bad = open(), on = look()
+  return `<h1>${bad.length ? `${bad.length === 1 ? 'One setting is' : bad.length === 2 ? 'Two settings are' : 'Three settings are'} slowing you down` : 'Ready to play'}</h1>
+  <p>${bad.length ? 'Pick how you want it to run and we’ll set everything for your PC.' : 'Everything is set for your PC. Change your mind any time.'}</p>
+  <div class="looks">${LOOKS.map(l => `<button type="button" data-look="${l.id}" aria-pressed="${on === l}"><b>${l.name}${l.id === 'smooth' ? '<em>Best for you</em>' : ''}</b><small>${l.about}</small></button>`).join('')}</div>
+  <div class="slow"><section>
+    <div class="bar"><h2>From playing today</h2>${bad.length > 1 ? '<button class="btn" type="button" data-act="all">Fix all</button>' : ''}</div>
+    ${FIXES.map(f => { const b = f.bad(v[f.key]); return `<div class="fix${b ? '' : ' done'}"><span class="ring">${b ? '' : TICK}</span><div><b>${b ? f.name : f.ok}</b>${b ? `<small>${f.why}</small>` : ''}</div>${b ? `<button class="btn" type="button" data-fix="${f.key}">${f.act}</button>` : ''}</div>` }).join('')}
+    <div class="fix"><span class="ring"></span><div><b>Your RAM is running slow</b><small>2133 MHz. Your kit is made for 3200</small></div><button class="btn" type="button" data-act="ram" aria-expanded="${ramOpen}">${ramOpen ? 'Hide steps' : 'Show me how'}</button>
+      ${ramOpen ? '<ol><li>Restart and tap Delete or F2 as the PC starts</li><li>Find XMP or DOCP, usually on the first screen</li><li>Switch it on, then save and exit</li></ol>' : ''}</div>
+  </section>
+  <section class="chart"><p>Ray Reconstruction costs you about 5 fps</p>
+    ${[['Quiet streets',25,20],['Busy streets',20,15]].map(([n, a, b]) => `<div><small>${n}</small><span>${a}<u class="good" style="width:${a * 4}%"></u></span><span>${b}<u style="width:${b * 4}%"></u></span></div>`).join('')}
+    <small><span style="display:inline;color:var(--tint);font-weight:700">Off</span> and on, real fps in your own sessions at the same image size. The places weren’t identical.</small>
+  </section></div>`
+}
+
+function control(s) {
+  const x = v[s.key]
+  if (s.ctl.seg) return `<div class="seg" role="group" aria-label="${esc(s.name)}">${s.ctl.seg.map(([o, l]) => `<button type="button" data-set="${s.key}" data-v="${o}" aria-pressed="${x === o}">${l}</button>`).join('')}</div>`
+  if (s.ctl.range) return `<input id="r-${s.key}" type="range" min="0" max="${s.ctl.range.length - 1}" value="${s.ctl.range.indexOf(x)}" data-range="${s.key}" aria-label="${esc(s.name)}"><output>${x}</output>`
+  if (s.ctl.select) return `<select data-pick="${s.key}" aria-label="${esc(s.name)}">${s.ctl.select.map(o => `<option value="${o}"${o === x ? ' selected' : ''}>${o.replace('x', ' × ')}</option>`).join('')}</select>`
+  return `<input type="number" min="1" data-pick="${s.key}" aria-label="${esc(s.name)}" placeholder="Automatic" value="${esc(x)}">`
+}
+function settings() {
+  const f = q.trim().toLowerCase(), list = S.filter(s => (adv || !s.adv) && (!f || (s.name + s.about + s.key).toLowerCase().includes(f))), on = look()
+  return `<div class="head"><h1>Settings</h1><div class="r">${adv ? `<input type="search" id="q" placeholder="Search" aria-label="Search settings" value="${esc(q)}">` : ''}<span id="al">Advanced</span><button type="button" class="sw" role="switch" aria-checked="${adv}" aria-labelledby="al" data-act="adv"></button></div></div>
+  <p style="margin-top:6px;color:var(--muted)">${on ? `Using ${on.name}.` : 'Your own mix.'} Changes save by themselves.</p>
+  ${[...new Set(list.map(s => s.sect))].map(g => `<section class="sect"><h2>${g}</h2>${list.filter(s => s.sect === g).map(s => `<div class="row"><div><b>${s.name}</b>${s.hit ? `<span class="hit">${s.hit}</span>` : ''}${s.about ? `<small>${s.about}</small>` : ''}</div><div class="ctl">${control(s)}</div></div>`).join('')}</section>`).join('') || '<p style="margin-top:24px">Nothing matches that.</p>'}
+  ${f ? '' : `<section class="sect"><h2>Look</h2><div class="row"><b>Accent color</b><div class="colors">${COLORS.map(([n, c]) => `<button type="button" data-color="${c}" style="--c:${c}" aria-label="${n}" title="${n}" aria-pressed="${c === accent}"></button>`).join('')}<label title="Any color"${COLORS.some(c => c[1] === accent) ? '' : ' class="on"'}><input type="color" id="any" aria-label="Any color" value="${accent}"></label></div></div></section>`}`
+}
+
+const SCENE = '<svg viewBox="0 0 160 90" preserveAspectRatio="xMidYMid slice" role="img" aria-label="A road at sunset, standing in for the game"><defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#2c2440"/><stop offset=".6" stop-color="#a5524a"/><stop offset="1" stop-color="#f2a65a"/></linearGradient></defs><path fill="url(#sky)" d="M0 0h160v52H0z"/><circle cx="104" cy="44" r="9" fill="#ffd9a0"/><path fill="#5b3547" d="M0 46 22 36l20 8 18-11 26 13 22-6 24 9 28-11v20H0z"/><path fill="#33242f" d="M0 52h160v38H0z"/><path fill="#1d191d" d="M74 52h12l52 38H22z"/><path fill="#d9c7a3" d="M79.600 54h.8l.5 5h-1.800zM78.900 63h2.200l.9 8h-4zM77.500 76h5l1.600 14h-8.200z"/><path fill="#17131a" d="m91 77 3-9h15l3 9v8H91z"/><path fill="#6d4a5a" d="m94.500 75.500 1.700-5.500h10.600l1.700 5.500z"/><path fill="#ff5a3c" d="M92.500 79h4.500v2h-4.500zM106 79h4.500v2H106z"/><path fill="#241a22" d="M20 18h1.600v44H20zM20 18h12v1.400H20z"/><path fill="#ffe0a3" d="M28 19.400h5v1.200h-5z"/></svg>'
+function osd() {
+  const rows = new Map()
+  for (const s of STATS) if (ov.on.includes(s.id)) rows.set(s.row, [...(rows.get(s.row) ?? []), s])
+  return ov.show && rows.size ? `<div class="osd ${ov.pos}" id="osd">${[...rows].map(([n, c]) => `<div><b style="color:${c[0].c}">${n}</b>${c.map(s => `<span style="color:${s.w ? '#fff' : '#ff8a1f'}">${s.v}<sup>${s.u}</sup></span>`).join('')}</div>`).join('')}</div>` : ''
+}
+const overlay = () => `<div class="head"><h1>Overlay</h1><div class="r"><span id="ol">Show in game</span><button type="button" class="sw" role="switch" aria-checked="${ov.show}" aria-labelledby="ol" data-act="ov"></button></div></div>
+  <p style="margin-top:6px;color:var(--muted)">Press <kbd>F9</kbd> in game to hide or show it.</p>
+  <div class="ov"><div><div class="stage" id="stage">${SCENE}${osd()}</div><small style="display:block;margin-top:8px">Drag it to any corner. These are sample numbers.</small></div>
+  <div>${STATS.map(s => `<div class="row"><div><b>${s.name}</b>${s.add ? '<span class="hit">New</span>' : ''}</div><button type="button" class="sw" role="switch" aria-checked="${ov.on.includes(s.id)}" aria-label="${s.name}" data-stat="${s.id}"></button></div>`).join('')}</div></div>`
+const mods = () => '<h1>Mods</h1><p>Add a folder and each mod gets its own switch.</p><div style="margin-top:20px"><button class="btn main" type="button" data-say="The real launcher opens a folder picker here">Add mods</button></div>'
+const help = () => `<h1>What’s wrong?</h1><p>Pick one and we’ll check it for you.</p><div class="tiles">${[['It lags or stutters','Reads your last session and finds the cause','Play'],['It crashes or won’t start','Checks your files, driver and Windows settings'],['My controller isn’t working','Tests buttons and tries another input mode'],['Textures look wrong or black','Checks video memory and the shader cache'],['Change my controls','Keyboard, mouse and controller keys'],['Something else','Opens the log and copies it for a bug report']].map(([a, b, t]) => `<button type="button" ${t ? `data-tab="${t}"` : 'data-say="Not built in this prototype yet"'}><b>${a}</b><small>${b}</small></button>`).join('')}</div>`
+const PAGES = {Play:play, Settings:settings, Overlay:overlay, Mods:mods, Help:help}
+
+function draw(top) {
+  const a = document.activeElement, id = a?.id, y = $('main').scrollTop, n = open().length
+  const key = a?.dataset && Object.entries(a.dataset).map(([k, x]) => `[data-${k}="${CSS.escape(x)}"]`).join('')
+  $('nav').innerHTML = Object.entries(TABS).map(([t, i]) => `<button type="button" data-tab="${t}"${t === tab ? ' aria-current="page"' : ''}>${i}${t}${t === 'Play' && n && tab !== 'Play' ? `<i aria-label="${n} to fix">${n}</i>` : ''}</button>`).join('')
+  $('main').innerHTML = `<div class="page">${PAGES[tab]()}</div>`
+  $('main').scrollTop = top ? 0 : y
+  $('st').innerHTML = `<span class="dot${n ? ' warn' : ''}"></span>${look()?.name ?? 'Your own mix'}, up to ${v.frame_rate} fps`
+  const back = id ? $(id) : key ? document.querySelector(key) : null
+  if (back) { back.focus({preventScroll:true}); if (id === 'q') back.setSelectionRange(q.length, q.length) }
+}
+let timer
+function toast(text, undo) {
+  $('toast').firstElementChild.textContent = text; $('toast').lastElementChild.hidden = !undo; $('toast').hidden = false
+  clearTimeout(timer); timer = setTimeout(() => $('toast').hidden = true, 5000)
+}
+function set(patch, text) { past = {...v}; v = {...v, ...patch}; draw(); if (text) toast(text, true) }
+function setOv(p) { ov = {...ov, ...p}; store('ov', ov); draw() }
+
+document.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return
+  const d = b.dataset
+  if (d.tab) { tab = d.tab; draw(true) }
+  else if (d.look) { const l = LOOKS.find(x => x.id === d.look); set(l.set, `${l.name} is on`) }
+  else if (d.fix) { const f = FIXES.find(x => x.key === d.fix); set({[f.key]:f.to}, f.ok) }
+  else if (d.set) set({[d.set]:d.v})
+  else if (d.stat) setOv({on:ov.on.includes(d.stat) ? ov.on.filter(x => x !== d.stat) : [...ov.on, d.stat]})
+  else if (d.color) { accent = d.color; store('accent', accent); paint(); draw() }
+  else if (d.say) toast(d.say)
+  else if (d.act === 'all') set(Object.fromEntries(open().map(f => [f.key, f.to])), 'All fixed')
+  else if (d.act === 'ram') { ramOpen = !ramOpen; draw() }
+  else if (d.act === 'adv') { adv = !adv; q = ''; store('adv', adv); draw() }
+  else if (d.act === 'ov') setOv({show:!ov.show})
+  else if (b.id === 'go') toast('The real launcher starts the game here')
+  else if (b.parentNode.id === 'toast' && past) { v = past; past = null; $('toast').hidden = true; draw() }
+})
+document.addEventListener('input', e => {
+  const t = e.target
+  if (t.id === 'q') { q = t.value; draw() }
+  else if (t.id === 'any') { accent = t.value; store('accent', accent); paint() }
+  else if (t.dataset.range) { const x = S.find(s => s.key === t.dataset.range).ctl.range[t.value]; v[t.dataset.range] = x; t.nextElementSibling.textContent = x }
+})
+document.addEventListener('change', e => {
+  const t = e.target
+  if (t.dataset.pick) set({[t.dataset.pick]:t.value})
+  else if (t.dataset.range || t.id === 'any') draw()
+})
+document.addEventListener('pointerdown', e => {
+  const o = e.target.closest('#osd'); if (!o) return
+  e.preventDefault()
+  const x0 = e.clientX, y0 = e.clientY, move = m => o.style.transform = `translate(${m.clientX - x0}px,${m.clientY - y0}px)`
+  const stop = () => { removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', cancel) }
+  const cancel = () => { stop(); draw() }
+  const up = () => { stop(); const a = o.getBoundingClientRect(), s = $('stage').getBoundingClientRect(); setOv({pos:(a.top + a.height / 2 < s.top + s.height / 2 ? 't' : 'b') + (a.left + a.width / 2 < s.left + s.width / 2 ? 'l' : 'r')}) }
+  addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('pointercancel', cancel)
+})
+paint(); draw()
+}
+</script>
+</body>
+</html>
