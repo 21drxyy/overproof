@@ -207,7 +207,7 @@ fn report(
     let version = updater::CURRENT_VERSION;
     let runtime = runtime_version(build.as_deref(), launcher_build, version);
     let mut text = format!(
-        "VODKA diagnostics\nLauncher {version} (build {launcher_build})\nRuntime {runtime} (build {})\n\
+        "Overproof diagnostics\nLauncher {version} (build {launcher_build})\nRuntime {runtime} (build {})\n\
          OS: {}\nGPU: {}\nVRAM (MiB): {}\nDriver: {}\nLogical cores: {}\n",
         build.as_deref().unwrap_or(UNKNOWN),
         scrub.line(&hw.os),

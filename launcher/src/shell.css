@@ -199,35 +199,34 @@ select:disabled {
 
 .wordmark {
   display: flex;
-  flex-direction: column;
-  gap: 6px;
+  align-items: center;
+  gap: 9px;
   padding: 4px 10px 26px;
+}
+
+.wordmark-mark {
+  display: grid;
+  flex: none;
+  width: 27px;
+  height: 27px;
+  color: var(--accent);
+}
+
+.wordmark-mark svg {
+  width: 100%;
+  height: 100%;
 }
 
 .wordmark-name {
   font-family: var(--font-display);
   font-style: italic;
   font-weight: 900;
-  font-stretch: 118%;
-  font-size: 30px;
-  line-height: 0.86;
+  font-stretch: 112%;
+  font-size: 22px;
+  line-height: 0.9;
   letter-spacing: -0.02em;
-  text-transform: uppercase;
   color: var(--fg);
-}
-
-.wordmark-by {
-  align-self: flex-start;
-  padding-block: 2px;
-  padding-inline: 6px 7px;
-  border-radius: 4px;
-  background: var(--accent);
-  color: var(--accent-fg);
-  font-size: 10.5px;
-  font-weight: 800;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  line-height: 1.3;
+  white-space: nowrap;
 }
 
 .rail-nav {
@@ -1608,6 +1607,12 @@ html[dir="rtl"] .select-native[data-option="resolution"]:has(option:checked:not(
     --rail-width: 186px;
   }
 
+  .wordmark-name {
+    font-size: 20px;
+    font-stretch: 100%;
+    letter-spacing: -0.03em;
+  }
+
   .canvas-inner {
     padding: 24px 26px 22px;
   }
@@ -1624,14 +1629,11 @@ html[dir="rtl"] .select-native[data-option="resolution"]:has(option:checked:not(
 
   .wordmark {
     padding: 4px 0 20px;
-    align-items: center;
+    justify-content: center;
   }
 
-  .wordmark-name {
-    font-size: 15px;
-  }
-
-  .wordmark-by,
+  /* The narrow rail keeps only the mark. */
+  .wordmark-name,
   .nav-meta {
     display: none;
   }
@@ -1762,12 +1764,12 @@ html[dir="rtl"] .select-native[data-option="resolution"]:has(option:checked:not(
   .rail-links { gap: 4px; margin-bottom: 0; }
 }
 
-/* When the full rail is wide but short, put the credit beside the wordmark
-   to leave room for translated support labels without reducing hit targets. */
+/* When the full rail is wide but short, shrink the wordmark to keep the
+   navigation's hit targets. */
 @container rail (min-width: 140px) and (max-height: 430px) {
-  .wordmark { flex-direction: row; align-items: center; justify-content: space-between; padding: 0 0 4px; }
+  .wordmark { padding: 0 0 4px; }
+  .wordmark-mark { width: 20px; height: 20px; }
   .wordmark-name { font-size: 16px; }
-  .wordmark-by { padding-inline: 4px; letter-spacing: 0.02em; }
   .rail-nav { margin-bottom: 2px; }
   .rail-link { padding: 3px 5px; gap: 5px; }
   .rail-footer, .rail-links { gap: 2px; }
@@ -1979,4 +1981,51 @@ html[dir="rtl"] .select-native[data-option="resolution"]:has(option:checked:not(
   box-shadow: none;
   margin: 0;
   background: var(--raise);
+}
+
+/* ---------------------------------------------------------------------------
+ * Motion: short, eased and only where it explains a change. Every rule here
+ * is switched off by prefers-reduced-motion (style.css).
+ * ------------------------------------------------------------------------ */
+
+@keyframes overproof-rise-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes overproof-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* The window fades in once, and each tab change brings its page up. */
+.app-frame { animation: overproof-fade-in 260ms var(--ease) both; }
+#pane.pane-enter { animation: overproof-rise-in 240ms var(--ease) both; }
+
+/* Notices and banners ease in when they appear. */
+.notice:not([hidden]),
+.update-banner:not([hidden]) { animation: overproof-rise-in 220ms var(--ease) both; }
+
+/* Navigation, cards and controls fade between rest, hover and selected. */
+.nav-item,
+.preset-card,
+.rail-update-btn,
+.win-btn {
+  transition: background 160ms var(--ease), color 160ms var(--ease), box-shadow 160ms var(--ease);
+}
+
+.nav-item > svg { transition: transform 200ms var(--ease); }
+.nav-item[aria-selected="true"] > svg { transform: scale(1.08); }
+
+/* Buttons give a little under the pointer; Play glows when ready. */
+.btn {
+  transition: background 160ms var(--ease), color 160ms var(--ease), box-shadow 200ms var(--ease), transform 120ms var(--ease);
+}
+
+.btn:active:not(:disabled),
+.preset-card:active,
+.nav-item:active:not(:disabled) { transform: scale(0.97); }
+
+.btn.primary.btn-launch:not(:disabled):not(.is-running):hover {
+  box-shadow: 0 6px 24px color-mix(in srgb, var(--accent) 38%, transparent);
 }

@@ -117,7 +117,7 @@ pub(crate) fn check_shader_replace(config: &Config, root: &Path) -> Check {
             )
         } else {
             format!(
-                "Found {n} unrecognized extra file(s) in shader-replace. Clean them so only VODKA's shipped shaders remain."
+                "Found {n} unrecognized extra file(s) in shader-replace. Clean them so only Overproof's shipped shaders remain."
             )
         };
         let status = if audit.has_victory_marker || audit.foreign_dxil > 0 {
@@ -137,9 +137,9 @@ pub(crate) fn check_shader_replace(config: &Config, root: &Path) -> Check {
             title,
             Status::Bad,
             if crate::platform::WRAPPED {
-                "The shader-replace folder has no VODKA shader files. Restore shader-replace from the matching Linux archive."
+                "The shader-replace folder has no Overproof shader files. Restore shader-replace from the matching Linux archive."
             } else {
-                "The shader-replace folder has no VODKA shader files. Extract shader-replace again from the complete release archive."
+                "The shader-replace folder has no Overproof shader files. Extract shader-replace again from the complete release archive."
             },
         );
     }
@@ -154,7 +154,7 @@ pub(crate) fn check_shader_replace(config: &Config, root: &Path) -> Check {
             title,
             Status::Warn,
             format!(
-                "Incomplete bundled shader pack ({missing} missing). Restore shader-replace from the matching VODKA release. Missing files: {names}"
+                "Incomplete bundled shader pack ({missing} missing). Restore shader-replace from the matching Overproof release. Missing files: {names}"
             ),
         );
     }
@@ -163,7 +163,7 @@ pub(crate) fn check_shader_replace(config: &Config, root: &Path) -> Check {
         title,
         Status::Ok,
         format!(
-            "Clean ({} VODKA shader files, no foreign shader packs).",
+            "Clean ({} Overproof shader files, no foreign shader packs).",
             audit.vodka_files
         ),
     )
@@ -335,7 +335,7 @@ mod tests {
         assert!(msg.contains("Removed 2"), "{msg}");
         assert!(
             dir.join(shipped).is_file(),
-            "VODKA's shipped file must remain"
+            "Overproof's shipped file must remain"
         );
         assert!(!dir.join(".shader-pack-version").exists());
         assert!(!dir.join("a53a7977fe762268.compute.dxil").exists());

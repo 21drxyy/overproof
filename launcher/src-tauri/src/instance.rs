@@ -13,7 +13,7 @@ use tauri::{AppHandle, Manager, async_runtime};
 use crate::{process, quick_play, settings};
 
 const RESTART: &str = "--after-update=";
-const RESERVED: &str = "VODKA is restarting after an update. Try again in a moment.";
+const RESERVED: &str = "Overproof is restarting after an update. Try again in a moment.";
 const TIMEOUT: Duration = Duration::from_secs(30);
 
 // Linux flock survives a concurrent fork until the child reaches exec, even
@@ -103,7 +103,7 @@ fn wait_for(lock: &File) -> Result<()> {
                 std::thread::sleep(Duration::from_millis(25));
             }
             Err(TryLockError::WouldBlock) => {
-                bail!("VODKA did not finish starting or restarting. Try again.")
+                bail!("Overproof did not finish starting or restarting. Try again.")
             }
             Err(TryLockError::Error(error)) => return Err(error.into()),
         }
@@ -176,7 +176,7 @@ fn register(
     plugin(owner)?;
     ensure!(
         owner,
-        "VODKA is already running. Open its existing window to continue."
+        "Overproof is already running. Open its existing window to continue."
     );
     if restart.is_some() {
         fs::remove_file(dir.join("restart"))?;

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <!-- Overproof app icon: an O ring whose top-right drop breaks out past the rim. -->
+  <rect x="12" y="12" width="232" height="232" rx="58" fill="#a970ff"/>
+  <rect x="34" y="34" width="188" height="188" rx="40" fill="#12101a"/>
+  <path d="M168.6 113.2 A50 50 0 1 1 138.9 86.3" fill="none" stroke="#a970ff" stroke-width="24" stroke-linecap="round"/>
+  <circle cx="171" cy="80" r="16" fill="#a970ff"/>
+</svg>
