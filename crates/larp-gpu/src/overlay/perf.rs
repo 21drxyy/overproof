@@ -819,6 +819,11 @@ mod sampler {
             if !busy.is_nan() {
                 rows.push(line("GPU", format!("{busy:.0}%  {copied:.0} MB/frame"), Tone::Value));
             }
+            // With LARP_CARD_TIMES: the card's measured work a frame and
+            // what took most of it, from the last report.
+            if crate::cardzones::times() {
+                rows.extend(card_time_rows(crate::cardzones::top().as_ref()));
+            }
             // The processors: this process's share of all of them, and the
             // whole PC's (near 100% the PC is the limit, not the card).
             if let Some((own, pc, busiest)) = super::cpu_percent() {
@@ -865,6 +870,34 @@ mod sampler {
         }
     }
 
+    /// The card's measured time (`crate::cardzones`, `LARP_CARD_TIMES`): the
+    /// graphics queue's milliseconds a frame, then the heaviest kinds of
+    /// work, indented, their names cut to fit beside their times. Before
+    /// the first report (a few seconds) one row says it is measuring.
+    fn card_time_rows(top: Option<&crate::cardzones::Top>) -> Vec<Row> {
+        let Some(top) = top else {
+            return vec![line("GPU work", "measuring", Tone::Dim)];
+        };
+        let mut rows = vec![line("GPU work", format!("{:.1} ms", top.graphics_ms), Tone::Value)];
+        for (name, ms) in &top.heaviest {
+            let value = format!("{ms:.1} ms");
+            let room = (COLUMNS as usize).saturating_sub(value.len() + 2);
+            rows.push(line(&format!(" {}", fit(name, room)), value, Tone::Dim));
+        }
+        rows
+    }
+
+    /// `text` in at most `room` characters, ending in ".." when cut (the
+    /// overlay's font has ASCII only).
+    fn fit(text: &str, room: usize) -> String {
+        if text.chars().count() <= room {
+            return text.to_owned();
+        }
+        let mut cut: String = text.chars().take(room.saturating_sub(2)).collect();
+        cut.push_str("..");
+        cut
+    }
+
     /// What limits the frame rate (`super::super::advisor`): the figure,
     /// and under it what helps.
     fn limiter_rows(rows: &mut Vec<Row>, d: &super::super::advisor::Diagnosis) {
@@ -908,6 +941,27 @@ mod sampler {
     mod tests {
         use super::*;
         use crate::framewarp::{OverlayStats, WarpState};
+
+        #[test]
+        fn card_time_rows_list_the_heaviest_work_within_the_columns() {
+            assert_eq!(card_time_rows(None), vec![line("GPU work", "measuring", Tone::Dim)]);
+            let top = crate::cardzones::Top {
+                graphics_ms: 41.26,
+                heaviest: vec![
+                    ("RTShadowTrace32TemporalHQ_OneOver2RPP".into(), 6.04),
+                    ("compute 1250dc06".into(), 3.5),
+                ],
+            };
+            let rows = card_time_rows(Some(&top));
+            assert_eq!(rows[0], line("GPU work", "41.3 ms", Tone::Value));
+            assert_eq!(rows[2], line(" compute 1250dc06", "3.5 ms", Tone::Dim));
+            for row in &rows {
+                let [label, value] = [&row.spans[0], &row.spans[1]];
+                assert!(label.text.chars().count() < value.column as usize, "{label:?} runs into {value:?}");
+                assert_eq!(value.column as usize + value.text.len(), COLUMNS as usize);
+            }
+            assert!(rows[1].spans[0].text.ends_with(".."), "{:?}", rows[1].spans[0]);
+        }
 
         #[test]
         fn vram_rows_distinguish_target_from_dxgi_budget() {

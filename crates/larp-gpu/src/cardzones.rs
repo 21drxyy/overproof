@@ -137,6 +137,55 @@ fn limit() -> usize {
     if times() { 4095 } else { 255 }
 }
 
+/// The last report's headline for the performance panel
+/// (`crate::overlay::perf`): the graphics queue's milliseconds a frame and
+/// the heaviest kinds of work on either queue, each by [`short_name`] with
+/// its milliseconds a frame, the time between lists left out.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct Top {
+    pub(crate) graphics_ms: f64,
+    pub(crate) heaviest: Vec<(String, f64)>,
+}
+
+/// How many kinds of work [`Top`] keeps.
+const TOP_KINDS: usize = 5;
+
+static TOP: Mutex<Option<Top>> = Mutex::new(None);
+
+/// The last report's headline, once there has been one (`LARP_CARD_TIMES`).
+pub(crate) fn top() -> Option<Top> {
+    TOP.lock().unwrap_or_else(|e| e.into_inner()).clone()
+}
+
+/// A kind of work's name as the panel shows it: a pipeline's draws by
+/// their last program, a named program without its description and hash
+/// (`LARP_SHADER_NAMES`), an unnamed one by its stage and the first 8
+/// digits of its hash, and a compute-queue kind marked with "(c)".
+pub(crate) fn short_name(name: &str) -> String {
+    let (name, compute) = match name.strip_suffix(" (compute queue)") {
+        Some(name) => (name, true),
+        None => (name, false),
+    };
+    let name = match name.strip_prefix(DRAWS) {
+        Some(programs) => programs.rsplit(" + ").next().unwrap_or(programs),
+        None => name,
+    };
+    let short = match name.find(" [") {
+        // A named program: "<name> (<what it draws>) [<stage> <hash>]".
+        Some(at) => {
+            let named = &name[..at];
+            named.find(" (").map_or(named, |at| &named[..at]).to_owned()
+        }
+        None => match name.split_once(' ') {
+            Some((stage, hash)) if hash.len() == 16 && hash.bytes().all(|b| b.is_ascii_hexdigit()) => {
+                format!("{stage} {}", &hash[..8])
+            }
+            _ => name.to_owned(),
+        },
+    };
+    if compute { format!("{short} (c)") } else { short }
+}
+
 /// Marks not taken since the last report because their list was full.
 static FULL: AtomicU64 = AtomicU64::new(0);
 
@@ -950,6 +999,15 @@ pub(crate) fn report() {
         }
     }
     all.sort_by(|a, b| b.0.total_cmp(&a.0));
+    *TOP.lock().unwrap_or_else(|e| e.into_inner()) = Some(Top {
+        graphics_ms: queues[0].0,
+        heaviest: all
+            .iter()
+            .filter(|(_, _, _, name)| !name.starts_with(BETWEEN))
+            .take(TOP_KINDS)
+            .map(|(ms, _, _, name)| (short_name(name), *ms))
+            .collect(),
+    });
     let heaviest: Vec<String> =
         all.iter().take(40).map(|(ms, n, longest, name)| format!("{name} {ms:.3} ({n:.1}, {longest:.3})")).collect();
     let mut last_stage: Vec<(String, f64)> = last_stage.into_iter().collect();
@@ -1021,5 +1079,20 @@ pub(crate) fn program(stage: &str, hash: &str) -> Cow<'static, str> {
         Some(name) if times() => Cow::Owned(format!("{name} [{stage} {hash}]")),
         Some(name) => Cow::Owned(name.clone()),
         None => Cow::Owned(format!("{stage} {hash}")),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::short_name;
+
+    #[test]
+    fn short_names_keep_the_program_and_mark_the_compute_queue() {
+        let named = "RTShadowTrace32TemporalHQ_Tiled (RT sun shadows) [compute 1250dc0656b3c091]";
+        assert_eq!(short_name(named), "RTShadowTrace32TemporalHQ_Tiled");
+        assert_eq!(short_name(&format!("{named} (compute queue)")), "RTShadowTrace32TemporalHQ_Tiled (c)");
+        assert_eq!(short_name("compute 1250dc0656b3c091"), "compute 1250dc06");
+        assert_eq!(short_name("draws: vertex 0123456789abcdef + pixel fedcba9876543210"), "pixel fedcba98");
+        assert_eq!(short_name("list start, before a draw or dispatch"), "list start, before a draw or dispatch");
     }
 }
