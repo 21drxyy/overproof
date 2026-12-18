@@ -918,6 +918,95 @@ const MEMO_RANGES: usize = 16;
 /// in the frame it was given in. Emptied when the count moves or the frame
 /// changes (at the next ask), and when the list's tables are done or its state
 /// cleared.
+/// How often the translators' caches answer, in release builds too: a
+/// line with each 5-second report ([`cache_report`]). Each thread counts
+/// in its own cells and adds them to the shared totals every
+/// [`cachestat::FLUSH`] lookups, so counting costs no shared writes per draw.
+pub(crate) mod cachestat {
+    use std::cell::Cell;
+    use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
+
+    /// The address memo ([`super::Memo`]): lookups, answers kept from
+    /// before, and times a filled memo was emptied because the count of
+    /// changes or the frame moved.
+    pub(crate) const MEMO_ASKS: usize = 0;
+    pub(crate) const MEMO_HITS: usize = 1;
+    pub(crate) const MEMO_RESETS: usize = 2;
+    /// A draw's vertex and index inputs: draws, and draws whose inputs
+    /// stood as the draw before set them.
+    pub(crate) const INPUT_DRAWS: usize = 3;
+    pub(crate) const INPUT_STOOD: usize = 4;
+    const KINDS: usize = 5;
+    pub(crate) const FLUSH: u32 = 4096;
+
+    static TOTAL: [AtomicU64; KINDS] = [const { AtomicU64::new(0) }; KINDS];
+    thread_local! {
+        static LOCAL: Cell<[u32; KINDS]> = const { Cell::new([0; KINDS]) };
+    }
+
+    #[inline]
+    pub(crate) fn add(kind: usize) {
+        LOCAL.with(|cell| {
+            let mut counts = cell.get();
+            counts[kind] += 1;
+            if counts[kind] >= FLUSH {
+                for (total, n) in TOTAL.iter().zip(counts) {
+                    total.fetch_add(u64::from(n), Relaxed);
+                }
+                counts = [0; KINDS];
+            }
+            cell.set(counts);
+        });
+    }
+
+    /// The totals since the last take.
+    pub(crate) fn take() -> [u64; KINDS] {
+        std::array::from_fn(|i| TOTAL[i].swap(0, Relaxed))
+    }
+}
+
+#[cfg(test)]
+mod cachestat_tests {
+    use super::cachestat;
+
+    #[test]
+    fn counts_reach_the_totals_in_batches() {
+        std::thread::spawn(|| {
+            for _ in 0..cachestat::FLUSH {
+                cachestat::add(cachestat::MEMO_HITS);
+            }
+        })
+        .join()
+        .unwrap();
+        // Other tests' draws may add to the totals too, never take from them.
+        assert!(cachestat::take()[cachestat::MEMO_HITS] >= u64::from(cachestat::FLUSH));
+    }
+}
+
+/// The count of descriptor changes at the last report.
+static SEQ_AT_REPORT: AtomicU64 = AtomicU64::new(0);
+
+/// With the host's 5-second report: how often the translators' caches
+/// answered over `frames` frames, and how often the count of descriptor
+/// changes that empties them moved.
+pub(crate) fn cache_report(frames: f64) {
+    let [asks, hits, resets, draws, stood] = cachestat::take();
+    let seq = crate::descriptor::stage::seq();
+    let moved = seq.saturating_sub(SEQ_AT_REPORT.swap(seq, Ordering::Relaxed));
+    if frames <= 0.0 || asks + draws == 0 {
+        return;
+    }
+    let pct = |a: u64, b: u64| if b == 0 { 0.0 } else { a as f64 * 100.0 / b as f64 };
+    tracing::info!(
+        "translation caches per frame: address memo {:.0} lookups, {:.1}% kept, emptied {:.0} times; draw inputs          {:.1}% reused; descriptor changes (each empties the caches) {:.0}",
+        asks as f64 / frames,
+        pct(hits, asks),
+        resets as f64 / frames,
+        pct(stood, draws),
+        moved as f64 / frames,
+    );
+}
+
 #[derive(Default)]
 struct Memo {
     /// Hot flat Structure-of-Arrays `(from, until, entry_end)` bounds scanned
@@ -983,7 +1072,11 @@ impl Memo {
         // Before the find: a change it does not see moves the count after.
         let seq = crate::descriptor::stage::seq();
         let frame = crate::frame::current();
+        cachestat::add(cachestat::MEMO_ASKS);
         if seq != self.seq || frame != self.frame {
+            if self.range_count > 0 || self.filled > 0 {
+                cachestat::add(cachestat::MEMO_RESETS);
+            }
             self.clear();
             self.seq = seq;
             self.frame = frame;
@@ -1021,6 +1114,7 @@ impl Memo {
                 );
             }
             shadow.used_again();
+            cachestat::add(cachestat::MEMO_HITS);
             return Ok(self.range_shadows[0].as_ref());
         }
         if self.slots.is_empty() {
@@ -1048,6 +1142,7 @@ impl Memo {
                 );
             }
             shadow.used_again();
+            cachestat::add(cachestat::MEMO_HITS);
             return Ok(self.slots[i].as_ref().map(|(_, _, s)| s));
         }
         #[cfg(feature = "diagnostics")]
@@ -6287,6 +6382,10 @@ impl State {
         let index_key = (at.0, at.1, at.2, 0);
         let vertex_stands = self.input_vertex == Some(vertex_key);
         let index_stands = !indexed || self.input_index == Some(index_key);
+        cachestat::add(cachestat::INPUT_DRAWS);
+        if vertex_stands && index_stands {
+            cachestat::add(cachestat::INPUT_STOOD);
+        }
         // What stands: its copies' use noted. In release builds, non-uploaded
         // copies already had `used_again()` stamped for `at.2` (this frame) on
         // the draw that recorded them and have no open write lock to track.

@@ -811,6 +811,11 @@ fn take_ready(ready: &mut VecDeque<Arc<Recording>>, submitting: bool, by_size: b
 // Called with the current recording's inner lock, before taking its next
 // chunk. The old owner stops translating it here. The new owner will see
 // scheduled=true, the published back list and the remaining chunks in order.
+// The recording given up goes back to the front of the queue, not the back:
+// it is part-translated and usually the next submission's, and behind every
+// other waiting list it only resumed after they were done (one trace on a
+// 6-core PC: a 12 ms gap before the batch's last list went on). Required
+// work still comes first (`take_required`).
 fn handoff(
     ready: &mut VecDeque<Arc<Recording>>,
     current: &Arc<Recording>,
@@ -820,7 +825,7 @@ fn handoff(
         return None;
     }
     let next = take_required(ready, by_size)?;
-    ready.push_back(current.clone());
+    ready.push_front(current.clone());
     Some(next)
 }
 
@@ -3953,12 +3958,15 @@ mod scheduler_tests {
         active.required.store(false, Release);
         assert!(Arc::ptr_eq(&handoff(&mut queue, &active, true).unwrap(), &big_urgent));
         assert_eq!(queue.len(), 3);
-        assert!(Arc::ptr_eq(&queue[0], &other));
-        assert!(Arc::ptr_eq(&queue[1], &small_urgent));
-        assert!(Arc::ptr_eq(&queue[2], &active));
+        // The part-translated job resumes before other background work...
+        assert!(Arc::ptr_eq(&queue[0], &active));
+        assert!(Arc::ptr_eq(&queue[1], &other));
+        assert!(Arc::ptr_eq(&queue[2], &small_urgent));
+        // ...but never before required work.
+        assert!(Arc::ptr_eq(&take_ready(&mut queue, true, true).unwrap(), &small_urgent));
         assert!(inner.scheduled);
         drop(inner);
-        let resumed = queue.pop_back().unwrap();
+        let resumed = queue.pop_front().unwrap();
         let mut inner = held(&resumed.inner);
         for value in [11, 22] {
             let next = inner.next_chunk().unwrap();
