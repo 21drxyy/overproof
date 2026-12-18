@@ -2,8 +2,17 @@
 use super::*;
 use serde::de::DeserializeOwned;
 
-// v0.4.15 introduced the shared launcher/core build stamp.
-const FIRST_PAIRED_BUILD: &str = "0.4.15";
+// The oldest release a rollback may install: one whose launcher and core
+// share a build stamp. VODKA added the stamp in v0.4.15; every Overproof
+// release has it, and Overproof's own numbering starts at 0.1.0.
+const FIRST_PAIRED_BUILD: &str = "0.1.0";
+
+/// Rollbacks go to releases older than this: the running launcher's
+/// version, and in tests a fixed one above every fixture's tag.
+#[cfg(not(test))]
+const ROLLBACK_BELOW: &str = CURRENT_VERSION;
+#[cfg(test)]
+const ROLLBACK_BELOW: &str = "1.0.0";
 
 fn stable(tag: &str) -> Option<SemVer> {
     let version = parse_semver(tag)?;
@@ -14,7 +23,7 @@ fn rollback_version(tag: &str) -> Result<SemVer> {
     let version = stable(tag).context("Choose a stable release tag such as v0.6.2")?;
     ensure!(
         version >= parse_semver(FIRST_PAIRED_BUILD).unwrap()
-            && version < parse_semver(CURRENT_VERSION).context("Invalid launcher version")?,
+            && version < parse_semver(ROLLBACK_BELOW).context("Invalid launcher version")?,
         "Choose an older Overproof release from v{FIRST_PAIRED_BUILD} onward"
     );
     Ok(version)
@@ -242,9 +251,9 @@ mod tests {
             "v0.5.0/../",
             "v0.5.0+local",
             "v0.5.1-beta",
-            "v0.4.14",
+            "v0.0.9",
             "v999.0.0",
-            &format!("v{CURRENT_VERSION}"),
+            &format!("v{ROLLBACK_BELOW}"),
         ] {
             assert!(rollback_version(tag).is_err(), "{tag}");
         }
@@ -255,7 +264,7 @@ mod tests {
     fn history_excludes_incomplete_drafts_and_duplicates_and_sorts_numerically() {
         let source = Source::GitHub;
         let mut input: Vec<_> = [
-            "v0.4.15", "v0.5.0", "v0.4.15", "v0.4.10", "v0.5.1", "v0.5.2", "v0.5.3", "v0.5.4",
+            "v0.4.15", "v0.5.0", "v0.4.15", "v0.0.10", "v0.5.1", "v0.5.2", "v0.5.3", "v0.5.4",
         ]
         .map(|tag| fixture(source, tag))
         .into();
