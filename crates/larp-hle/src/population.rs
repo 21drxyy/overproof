@@ -96,9 +96,11 @@ impl PopulationState {
         self.crowd_hooked.load(Ordering::Acquire)
     }
 
+    // Hold my fps thins crowds and traffic below the player's own values
+    // (`larp_gpu::holdfps`); [`resync`] hands its changes to the hooks.
     fn effective_crowd(&self) -> f32 {
         if self.is_crowd_hooked() {
-            self.crowd()
+            self.crowd() * larp_gpu::holdfps::crowd_share()
         } else {
             1.0
         }
@@ -106,7 +108,7 @@ impl PopulationState {
 
     fn effective_crowd_cap(&self) -> f32 {
         if self.is_crowd_hooked() {
-            self.crowd_cap()
+            self.crowd_cap() * larp_gpu::holdfps::crowd_share()
         } else {
             1.0
         }
@@ -128,7 +130,7 @@ impl PopulationState {
 
     fn effective_traffic(&self) -> f32 {
         if self.is_traffic_hooked() {
-            self.traffic()
+            self.traffic() * larp_gpu::holdfps::traffic_share()
         } else {
             1.0
         }
@@ -149,6 +151,11 @@ impl PopulationState {
             "Traffic density hooks are unavailable for this build.".to_owned()
         }
     }
+}
+
+/// Hands the densities to the hooks again (Hold my fps changed its level).
+pub fn resync() {
+    STATE.sync_targets();
 }
 
 /// Registers local hook atomics in the binary crate so naked detours can

@@ -300,7 +300,8 @@ fn env(s: &Setting) -> Option<(String, f64)> {
         | Target::RainFix
         | Target::StickSensitivity(_)
         | Target::StickCurve(_)
-        | Target::PerfAlerts => None,
+        | Target::PerfAlerts
+        | Target::HoldFps => None,
         Target::DrawScale => parse_scale_env(&text, 0.20, 1.50),
         Target::CrowdDensity | Target::TrafficDensity => parse_scale_env(&text, 0.0, 1.50),
         Target::PanelScale => parse_panel_scale_env(&text),
@@ -376,6 +377,7 @@ fn ours(target: Target, value: Option<f64>) {
             use larp_gpu::overlay::advisor;
             advisor::set_mode(advisor::Mode::from_setting(value));
         }
+        Target::HoldFps => larp_gpu::holdfps::set_target(value.map(|v| v.round() as u32)),
         Target::Field { .. } | Target::OutputSize { .. } | Target::DrawScale => {}
     }
 }
@@ -412,6 +414,7 @@ fn ours_status(def: &Setting) -> String {
         Target::CrowdDensity => crate::population::crowd_status(),
         Target::TrafficDensity => crate::population::traffic_status(),
         Target::PerfAlerts => larp_gpu::overlay::advisor::status(),
+        Target::HoldFps => larp_gpu::holdfps::status(),
         Target::StickSensitivity(_) | Target::StickCurve(_) => {
             if crate::mouselook::pad_screens_supported() {
                 String::new()
@@ -844,7 +847,8 @@ unsafe fn get(block: *const u8, target: Target) -> Option<f64> {
             | Target::RainFix
             | Target::StickSensitivity(_)
             | Target::StickCurve(_)
-            | Target::PerfAlerts => None,
+            | Target::PerfAlerts
+            | Target::HoldFps => None,
         }
     }
 }
@@ -890,7 +894,8 @@ unsafe fn put(block: *mut u8, target: Target, v: f64) {
             | Target::RainFix
             | Target::StickSensitivity(_)
             | Target::StickCurve(_)
-            | Target::PerfAlerts => {}
+            | Target::PerfAlerts
+            | Target::HoldFps => {}
         }
     }
 }
@@ -900,10 +905,22 @@ fn is_draw_scale_controlled(key: &str) -> bool {
 }
 
 fn draw_scale_value(opts: &[Opt]) -> Option<f64> {
-    opts.iter()
-        .find(|o| o.def.target == Target::DrawScale)
-        .and_then(Opt::written)
+    let ours = opts.iter().find(|o| o.def.target == Target::DrawScale).and_then(Opt::written);
+    held_draw_scale(ours, larp_gpu::holdfps::draw_share())
 }
+
+/// The player's draw distance as Hold my fps holds it: unchanged at a full
+/// share, else that share of it (of the title's own, 100%, without one),
+/// never under the option's least, 20%.
+fn held_draw_scale(ours: Option<f64>, share: f64) -> Option<f64> {
+    if share >= 1.0 {
+        return ours;
+    }
+    Some((ours.unwrap_or(1.0) * share).max(0.20))
+}
+
+/// The draw distance share last handed to the title (`f64` bits).
+static HELD_DRAW: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0x3FF0_0000_0000_0000);
 
 /// Scales un-overridden draw-distance fields (`lod_scale`, `grass_lod`,
 /// and inverse `small_cull_threshold` for `< 1.0`) from their captured base `o.title`,
@@ -1251,7 +1268,7 @@ pub unsafe fn asking(manager: usize) {
         // SAFETY: the caller's.
         unsafe { hdr_step(manager) };
     }
-    if !QUEUED.load(Ordering::Acquire) {
+    if !QUEUED.load(Ordering::Acquire) && !larp_gpu::holdfps::change_pending() {
         return;
     }
     #[cfg(feature = "diagnostics")]
@@ -1280,6 +1297,16 @@ pub unsafe fn asking(manager: usize) {
     let mut given = Vec::new();
     let mut live_frame_rate = None;
     let mut recalc_draw_scale = false;
+    // Hold my fps moved: crowds and traffic go to their hooks now, the draw
+    // distance through the title's settings block when its share changed.
+    if larp_gpu::holdfps::take_change() {
+        crate::population::resync();
+        let share = larp_gpu::holdfps::draw_share();
+        if HELD_DRAW.swap(share.to_bits(), Ordering::Relaxed) != share.to_bits() {
+            recalc_draw_scale = true;
+            given.push(format!("hold_fps draw_distance={:.0}%", share * 100.0));
+        }
+    }
     for o in &mut s.opts {
         let Some(pick) = o.queued.take() else {
             continue;
@@ -1736,6 +1763,18 @@ mod tests {
         let def = SETTINGS.iter().find(|d| d.key == "frame_rate").unwrap();
         let highest = def.choices.iter().map(|c| c.value).fold(f64::MIN, f64::max);
         assert_eq!(highest, f64::from(larp_gpu::overlay::advisor::HIGHEST_CAP));
+    }
+
+    #[test]
+    fn hold_my_fps_takes_a_share_of_the_players_draw_distance() {
+        // Not holding: the player's choice, or the title's own.
+        assert_eq!(held_draw_scale(Some(0.8), 1.0), Some(0.8));
+        assert_eq!(held_draw_scale(None, 1.0), None);
+        // Holding: a share of it, of 100% when the title's own is in use.
+        assert!((held_draw_scale(Some(0.8), 0.9).unwrap() - 0.72).abs() < 1e-9);
+        assert_eq!(held_draw_scale(None, 0.8), Some(0.8));
+        // Never under the option's least.
+        assert_eq!(held_draw_scale(Some(0.2), 0.8), Some(0.2));
     }
 
     #[test]
