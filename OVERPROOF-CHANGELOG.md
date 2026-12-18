@@ -4,7 +4,7 @@ What Overproof adds on top of [VODKA](https://github.com/skuza-oss/vodka). VODKA
 
 Measurements come from one PC, the one Overproof is tuned for: Ryzen 5 5600G (6 cores, 12 threads), RTX 2070 8 GB without Resizable BAR, 64 GB DDR4-3200, SATA SSD, 1920x1080, native resolution with DLAA and frame generation off, driving the same city route. Each figure is one run, so treat small differences as noise. Switches marked *opt-in* are off by default until more runs back them.
 
-## Unreleased (based on VODKA 0.7.7)
+## 0.1.0 - First release (based on VODKA 0.7.7)
 
 ### Performance
 
@@ -25,6 +25,13 @@ Measured so far, same route (before → after the scheduling and allocator chang
 | Slow frames (stutters) | 468 | 266 |
 
 The average barely moved, but stutters dropped by almost half.
+
+Tested and rejected (kept here so nobody repeats them blind):
+
+- **4 translator threads instead of 6** (`LARP_THIN_THREADS=4`): slow frames waited longer on translation (33 ms vs 26-30 ms) and stutters rose (8.8 vs 5.5 per 5 s). The default 6 stays.
+- **Hold my FPS's crowd and traffic steps** barely move the frame rate on this PC: at the deepest step (crowds and traffic at 50%, draw distance 80%) fps did not rise, because lighting, shadows and command translation are the heavy work. A ladder with GPU steps (shadows, render scale) is planned.
+- **The selective address memo** works (emptied 2 times a frame instead of 82, no stale answer in the checker), but kept answers only rose from 51% to 57%: most misses come from the memo's size, not from emptying. It stays opt-in.
+- **Recording gameplay with Task Manager open** went with about 3 fps fewer and almost three times the stutters in back-to-back night runs (one run each), so benchmarks are taken without them.
 
 ### Features
 
