@@ -26,6 +26,11 @@ SHA-256 supplied by that build, verified before and after packing.
 .PARAMETER BuildId
 Shared <commit12>-<yyyyMMddHHmmss> identity. Required for a fresh -WithLinux build.
 With -SkipBuild the staged Windows executables provide the identity.
+.PARAMETER ShaderReplace
+A folder of replacement shaders to package instead of the ones this PC compiled, such as an
+official release's shader-replace folder. DXC versions differ in their output bytes; packaging
+the release's own bytes keeps the bundled shader pack's fingerprint and players' pipeline caches
+valid. The folder must pass the pinned hashes (larp-gpu's v072_cache_compat shipped_replacements).
 .PARAMETER AllowDirty
 Packages a checkout with uncommitted changes, including untracked files (test builds only).
 .EXAMPLE
@@ -40,6 +45,7 @@ param(
     [string]$LinuxLauncher,
     [string]$LinuxLauncherSha256,
     [string]$BuildId,
+    [string]$ShaderReplace,
     [switch]$AllowDirty,
     [switch]$Help
 )
@@ -176,10 +182,11 @@ if (-not $AllowDirty) {
 
 # One version everywhere: the launcher reads its own to offer updates.
 # Supports stable X.Y.Z and SemVer prereleases X.Y.Z-beta.N / X.Y.Z-rc.N (where
-# CHANGELOG.md may already carry the base X.Y.Z section header).
+# OVERPROOF-CHANGELOG.md may already carry the base X.Y.Z section header).
+# Overproof numbers its own releases; CHANGELOG.md stays VODKA's.
 $version = Get-LauncherVersion (Join-Path $launcherDir 'src-tauri\Cargo.toml')
 $baseVersion = ($version -split '-', 2)[0]
-$changelogVersion = ([regex]::Match((Get-Content -Raw -LiteralPath (Join-Path $repo 'CHANGELOG.md')), '(?m)^## (\d\S*)')).Groups[1].Value
+$changelogVersion = ([regex]::Match((Get-Content -Raw -LiteralPath (Join-Path $repo 'OVERPROOF-CHANGELOG.md')), '(?m)^## (\d\S*)')).Groups[1].Value
 $versions = [ordered]@{
     'launcher/src-tauri/Cargo.toml' = $version
     'launcher/src-tauri/Cargo.lock' = Get-LauncherVersion (Join-Path $launcherDir 'src-tauri\Cargo.lock')
@@ -189,7 +196,7 @@ $versions = [ordered]@{
 $mismatches = @($versions.Values | Where-Object { $_ -isnot [string] -or $_ -cne $version })
 $changelogOk = ($changelogVersion -ceq $version) -or ($version -cmatch '-(?:beta|rc)\.\d+$' -and $changelogVersion -ceq $baseVersion)
 if ($version -cnotmatch '^\d+\.\d+\.\d+(?:-(?:beta|rc)\.\d+)?$' -or $mismatches.Count -or -not $changelogOk) {
-    $versions['CHANGELOG.md'] = $changelogVersion
+    $versions['OVERPROOF-CHANGELOG.md'] = $changelogVersion
     throw "Versions disagree: $(($versions.GetEnumerator() | ForEach-Object { "$($_.Key)=$($_.Value)" }) -join ', ')."
 }
 
@@ -361,6 +368,25 @@ foreach ($source in $sources) {
     }
 }
 
+# -ShaderReplace: package a verified folder's bytes in place of this PC's
+# compiled output, file for file.
+if ($ShaderReplace) {
+    $official = (Resolve-Path -LiteralPath $ShaderReplace).Path
+    Write-Host "Checking $official against the pinned replacement shader hashes."
+    Set-ProcessEnvironmentVariable 'VODKA_SHADER_REPLACE_DIR' $official
+    try {
+        & cargo test --locked -p larp-gpu --test v072_cache_compat shipped_replacements --quiet
+        if ($LASTEXITCODE -ne 0) { throw "The shaders in '$official' do not match the pinned release hashes." }
+    } finally {
+        Set-ProcessEnvironmentVariable 'VODKA_SHADER_REPLACE_DIR' $null
+    }
+    foreach ($name in @($shaderFiles.Keys)) {
+        $path = Join-Path $official $name
+        if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw "Missing '$name' in '$official'." }
+        $shaderFiles[$name] = Get-Item -LiteralPath $path
+    }
+}
+
 $package = 'overproof-win64'
 $zipName = "$package.zip"
 $setupName = 'Overproof-Setup.exe'
@@ -371,7 +397,7 @@ $stage = Join-Path $dist ('.release-' + [guid]::NewGuid().ToString('N') + '.part
 $payload = Join-Path $stage $package
 $backup = Join-Path $stage 'previous'
 
-$rootFiles = @('overproof.exe', 'overproof-launcher.exe', 'LICENSE', 'README.md', 'CHANGELOG.md')
+$rootFiles = @('overproof.exe', 'overproof-launcher.exe', 'LICENSE', 'README.md', 'CHANGELOG.md', 'OVERPROOF-CHANGELOG.md')
 $subfolders = @{
     'linux' = '^((setup|run|common)\.sh|README\.md)$'
     'scripts' = '^get-runtimes\.ps1$'
