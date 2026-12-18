@@ -17,7 +17,13 @@ Work in progress and planned, in order. The full plan with sources is in [`audit
 5. **Hold my frame rate:** adjust crowds, traffic, draw distance and render scale live to hold a chosen frame rate.
 6. **A simpler launcher** with presets matched to your PC and an advanced mode.
 
-Changes so far: the decoded archive cache can use up to 16 GB on 64 GB PCs, and the launcher has its own identity and update source.
+Done so far (details and measurements in [`OVERPROOF-CHANGELOG.md`](OVERPROOF-CHANGELOG.md)):
+
+- **Hold my FPS:** thins crowds and traffic, then a little draw distance, live to hold a chosen frame rate.
+- **Smoother frame pacing:** translator scheduling and memory allocator fixes cut stutters by almost half on the test PC.
+- **Faster submission paths (opt-in while measured):** frames sent to the GPU in parts as they translate, and translation caches that keep what didn't change.
+- **GPU time per effect on the F9 panel**, and a cache report in the log.
+- Texture recovery timed in seconds instead of frames, a 16 GB decoded-archive cache on 64 GB PCs, and the launcher's own identity, theme, installer and update source.
 
 ## Code audit
 
