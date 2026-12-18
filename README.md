@@ -4,7 +4,7 @@ Overproof is a fork of [VODKA](https://github.com/skuza-oss/vodka), an Xbox Seri
 
 **This repository contains no original game files, game code, game assets, saves, caches or proprietary SDK binaries.** Supply your own copy of the Xbox Series title. The project is independent of the game's developer and publisher.
 
-> **Status:** in development, based on VODKA 0.7.6. There is no Overproof release yet; until there is, use VODKA's releases.
+> **Status:** in development, based on VODKA 0.7.7. There is no Overproof release yet; until there is, use VODKA's releases.
 
 ## What Overproof changes
 
