@@ -778,6 +778,7 @@ mod sampler {
                 if let Some(d) = limiter.filter(|d| d.is_memory()) {
                     limiter_rows(&mut rows, &d);
                 }
+                rows.extend(hold_row());
                 return Panel { columns: COLUMNS, rows };
             }
             // The frames' times, a bar each, the top of the graph the
@@ -814,6 +815,7 @@ mod sampler {
             if let Some(d) = limiter {
                 limiter_rows(&mut rows, &d);
             }
+            rows.extend(hold_row());
             // The card's last second, from the frame line.
             let [busy, copied] = [&BUSY, &COPIED].map(|v| f32::from_bits(v.load(Ordering::Relaxed)));
             if !busy.is_nan() {
@@ -868,6 +870,14 @@ mod sampler {
             }
             Panel { columns: COLUMNS, rows }
         }
+    }
+
+    /// Hold my fps (`crate::holdfps`), while on: its target and how many
+    /// steps below the player's settings it holds, highlighted below them.
+    fn hold_row() -> Option<Row> {
+        let text = crate::holdfps::panel_text()?;
+        let tone = if crate::holdfps::level() > 0 { Tone::Fixed } else { Tone::Value };
+        Some(line("Hold", text, tone))
     }
 
     /// The card's measured time (`crate::cardzones`, `LARP_CARD_TIMES`): the
