@@ -1903,8 +1903,12 @@ pub(crate) fn submitted_as(this: This) -> This {
 
 fn largest_first() -> bool {
     static ENABLED: OnceLock<bool> = OnceLock::new();
-    *ENABLED.get_or_init(|| {
-        default_on_flag(std::env::var("LARP_THIN_LARGEST_FIRST").ok().as_deref())
+    *ENABLED.get_or_init(|| match std::env::var("LARP_THIN_LARGEST_FIRST").ok() {
+        Some(asked) => default_on_flag(Some(&asked)),
+        // Sent in parts (`LARP_STREAM_SUBMIT`), the batch's front is what the
+        // card waits for first: one 6-core trace found the front finishing
+        // last in 4 of 5 slow streamed batches with the largest taken first.
+        None => !stream_on(),
     })
 }
 
