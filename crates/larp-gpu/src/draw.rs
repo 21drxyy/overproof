@@ -966,6 +966,41 @@ pub(crate) mod cachestat {
 }
 
 #[cfg(test)]
+mod memo_tests {
+    use super::{MEMO_RANGES, Memo, meets_any};
+
+    #[test]
+    fn changes_evict_only_the_answers_they_meet() {
+        let mut bounds = [(0, 0, 0); MEMO_RANGES];
+        let mut held: [Option<u32>; MEMO_RANGES] = [None; MEMO_RANGES];
+        // Three buffers' spans, most recent first.
+        for (i, span) in [(100, 200, 200), (300, 400, 450), (500, 600, 600)].into_iter().enumerate() {
+            bounds[i] = span;
+            held[i] = Some(i as u32);
+        }
+        let mut count = 3;
+        let mut slots = vec![Some((1000, 16, 7u32)), Some((2000, 0, 8)), None, Some((3000, 8, 9))];
+        let mut filled = 3;
+        // One change inside the second span's tail (past until, before its end),
+        // one on the zero-length slot's byte, one touching nothing.
+        let changes = [(420, 430), (2000, 2001), (5000, 6000)];
+        Memo::keep_unmet_in(&changes, &mut bounds, &mut held, &mut count, &mut slots, &mut filled);
+        assert_eq!(count, 2);
+        assert_eq!(&bounds[..2], &[(100, 200, 200), (500, 600, 600)], "order kept");
+        assert_eq!(&held[..3], &[Some(0), Some(2), None]);
+        assert_eq!(slots, [Some((1000, 16, 7)), None, None, Some((3000, 8, 9))]);
+        assert_eq!(filled, 2);
+    }
+
+    #[test]
+    fn ranges_meet_only_when_they_overlap() {
+        assert!(meets_any(&[(10, 20)], (19, 30)));
+        assert!(!meets_any(&[(10, 20)], (20, 30)), "end is exclusive");
+        assert!(!meets_any(&[], (0, u64::MAX)));
+    }
+}
+
+#[cfg(test)]
 mod cachestat_tests {
     use super::cachestat;
 
@@ -998,12 +1033,13 @@ pub(crate) fn cache_report(frames: f64) {
     }
     let pct = |a: u64, b: u64| if b == 0 { 0.0 } else { a as f64 * 100.0 / b as f64 };
     tracing::info!(
-        "translation caches per frame: address memo {:.0} lookups, {:.1}% kept, emptied {:.0} times; draw inputs          {:.1}% reused; descriptor changes (each empties the caches) {:.0}",
+        "translation caches per frame: address memo {:.0} lookups, {:.1}% kept, emptied {:.0} times; draw inputs {:.1}% reused; descriptor changes (each empties the caches) {:.0}; memo answers found stale by LARP_MEMO_CHECK so far {}",
         asks as f64 / frames,
         pct(hits, asks),
         resets as f64 / frames,
         pct(stood, draws),
         moved as f64 / frames,
+        MEMO_MISMATCHES.load(Ordering::Relaxed),
     );
 }
 
@@ -1022,7 +1058,117 @@ struct Memo {
     frame: u64,
 }
 
+/// `LARP_MEMO_SELECTIVE=1`: when the count of changes moves, the memo
+/// keeps the answers no change met ([`Memo::keep_unmet`]) instead of
+/// emptying. Measured on a 6-core PC in the city, the count moved about
+/// 51 times a frame and emptied the memos about 82 times a frame, so they
+/// kept only about half their answers; every miss walks the shared buffer
+/// map under its lock.
+fn memo_selective() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| {
+        let on = matches!(std::env::var("LARP_MEMO_SELECTIVE").ok().as_deref().map(str::trim), Some("1" | "on"));
+        if on {
+            tracing::info!("draw: the address memo keeps answers no change met (LARP_MEMO_SELECTIVE)");
+        }
+        on
+    })
+}
+
+/// `LARP_MEMO_CHECK=1`: one in [`MEMO_CHECK_EVERY`] memo answers is
+/// checked against a fresh lookup made while the count of changes stood;
+/// a different answer is counted and the first ones are logged.
+fn memo_check() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| matches!(std::env::var("LARP_MEMO_CHECK").ok().as_deref().map(str::trim), Some("1" | "on")))
+}
+const MEMO_CHECK_EVERY: u64 = 64;
+static MEMO_CHECKS: AtomicU64 = AtomicU64::new(0);
+pub(crate) static MEMO_MISMATCHES: AtomicU64 = AtomicU64::new(0);
+
+/// With [`memo_check`]: whether a memo answer for `(address, len)` kept
+/// since count `stamp` is what a lookup gives now (true when not checked).
+fn memo_answer_holds(address: u64, len: u64, stamp: u64, kept: &std::sync::Arc<crate::shadow::Shadow>) -> bool {
+    if !memo_check() || !MEMO_CHECKS.fetch_add(1, Ordering::Relaxed).is_multiple_of(MEMO_CHECK_EVERY) {
+        return true;
+    }
+    let before = crate::descriptor::stage::seq();
+    let fresh = crate::shadow::find(address, len);
+    if before != stamp || crate::descriptor::stage::seq() != before {
+        // A change moved the count meanwhile: the answers may differ rightly.
+        return true;
+    }
+    let holds = fresh.as_ref().is_some_and(|f| std::sync::Arc::ptr_eq(f, kept));
+    if !holds && MEMO_MISMATCHES.fetch_add(1, Ordering::Relaxed) < 8 {
+        tracing::warn!(
+            address = format!("{address:#x}"),
+            len,
+            stamp,
+            fresh = fresh.is_some(),
+            "draw: the address memo kept an answer a fresh lookup no longer gives (LARP_MEMO_CHECK)"
+        );
+    }
+    holds
+}
+
+/// Whether `[start, end)` meets any of `changes` (each `(start, end)`).
+fn meets_any(changes: &[(u64, u64)], (start, end): (u64, u64)) -> bool {
+    changes.iter().any(|&(s, e)| s < end && start < e)
+}
+
 impl Memo {
+    /// Keeps the answers that no change told in `(self.seq, seq]` met:
+    /// each range entry's whole span and each slot's bytes. `false` (and
+    /// nothing kept) if the change log no longer has them all.
+    fn keep_unmet(&mut self, seq: u64) -> bool {
+        let Some(changes) = crate::descriptor::stage::changes_in(self.seq, seq) else {
+            return false;
+        };
+        if changes.is_empty() {
+            return true;
+        }
+        Self::keep_unmet_in(
+            &changes,
+            &mut self.range_bounds,
+            &mut self.range_shadows,
+            &mut self.range_count,
+            &mut self.slots,
+            &mut self.filled,
+        );
+        true
+    }
+
+    /// [`Self::keep_unmet`]'s work on the memo's parts, most recent range first kept.
+    fn keep_unmet_in<T>(
+        changes: &[(u64, u64)],
+        bounds: &mut [(u64, u64, u64); MEMO_RANGES],
+        held: &mut [Option<T>; MEMO_RANGES],
+        count: &mut usize,
+        slots: &mut [Option<(u64, u64, T)>],
+        filled: &mut usize,
+    ) {
+        let mut kept = 0;
+        for i in 0..*count {
+            let (from, until, end) = bounds[i];
+            if meets_any(changes, (from, until.max(end))) {
+                held[i] = None;
+                continue;
+            }
+            bounds[kept] = bounds[i];
+            held.swap(kept, i);
+            kept += 1;
+        }
+        *count = kept;
+        for slot in slots.iter_mut() {
+            if let Some((address, len, _)) = slot
+                && meets_any(changes, (*address, address.saturating_add((*len).max(1))))
+            {
+                *slot = None;
+                *filled -= 1;
+            }
+        }
+    }
+
     fn clear(&mut self) {
         if self.range_count > 0 {
             for s in &mut self.range_shadows[..self.range_count] {
@@ -1074,10 +1220,13 @@ impl Memo {
         let frame = crate::frame::current();
         cachestat::add(cachestat::MEMO_ASKS);
         if seq != self.seq || frame != self.frame {
-            if self.range_count > 0 || self.filled > 0 {
-                cachestat::add(cachestat::MEMO_RESETS);
+            let kept = frame == self.frame && memo_selective() && self.keep_unmet(seq);
+            if !kept {
+                if self.range_count > 0 || self.filled > 0 {
+                    cachestat::add(cachestat::MEMO_RESETS);
+                }
+                self.clear();
             }
-            self.clear();
             self.seq = seq;
             self.frame = frame;
         }
@@ -1113,6 +1262,10 @@ impl Memo {
                     fresh.as_ref().map(|f| (f, address, len)),
                 );
             }
+            if !memo_answer_holds(address, len, self.seq, shadow) {
+                self.clear();
+                return self.find_ref(address, len, asker);
+            }
             shadow.used_again();
             cachestat::add(cachestat::MEMO_HITS);
             return Ok(self.range_shadows[0].as_ref());
@@ -1125,6 +1278,7 @@ impl Memo {
         if let Some((a, l, shadow)) = &self.slots[i]
             && *a == address
             && *l == len
+            && memo_answer_holds(address, len, self.seq, shadow)
         {
             #[cfg(feature = "diagnostics")]
             {
