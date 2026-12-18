@@ -227,6 +227,21 @@ fn lock<T>(mutex: &std::sync::Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 //
 // A present runs what queues still hold: a wait is not kept across frames.
 
+/// One part of a title queue's submission sent in parts
+/// (`crate::list::thin_submitted_streaming`): sent as [`execute`] sends a
+/// whole one.
+fn submit_title(this: This, lists: &[This]) {
+    larp_tracy::title_thread_name("title: submits");
+    let _zones = crate::submitzones::enter(crate::submitzones::Place::Queue);
+    #[cfg(feature = "diagnostics")]
+    crate::passes::submitted(
+        this as usize,
+        queue(this).kind,
+        lists.iter().flat_map(|&l| crate::list::host_parts(l)),
+    );
+    submit_cut(this, lists);
+}
+
 /// A submission to a queue whose lists are cut at their waits.
 /// The lists before the first one that waits run at once if the queue
 /// holds nothing; the rest goes behind what the queue holds, part by part
@@ -806,6 +821,13 @@ extern "system" fn execute(this: This, count: u32, lists: *const This) {
     if let Some(host) = crate::host::host() {
         // SAFETY: the title passes `count` lists.
         let lists = unsafe { std::slice::from_raw_parts(lists, count as usize) };
+        // `LARP_STREAM_SUBMIT`: a large submission to a title queue goes to the
+        // card in parts, each as soon as it is translated, as if the title
+        // had made one call for each part, in order.
+        if crate::list::thin_on() && !this.is_null() && !crate::submitahead::on() && crate::list::thin_streams(lists) {
+            crate::list::thin_submitted_streaming(lists, |part| submit_title(this, part));
+            return;
+        }
         // Lists whose calls are written down: the lists of ours made from them.
         let made;
         let lists = if crate::list::thin_on() {

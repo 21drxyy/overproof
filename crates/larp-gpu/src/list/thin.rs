@@ -2138,6 +2138,150 @@ pub(crate) fn submitted(lists: &[This]) -> Vec<This> {
     out
 }
 
+/// `LARP_STREAM_SUBMIT` (off by default while it is measured): a large
+/// submission's front is handed to the card as soon as it is translated
+/// ([`submitted_streaming`]) instead of after the whole batch.
+pub(crate) fn stream_on() -> bool {
+    static ON: OnceLock<bool> = OnceLock::new();
+    *ON.get_or_init(|| {
+        let on = matches!(std::env::var("LARP_STREAM_SUBMIT").ok().as_deref().map(str::trim), Some("1" | "on"));
+        if on {
+            tracing::info!("deferred lists: a submission's translated front goes to the card before its rest (LARP_STREAM_SUBMIT)");
+        }
+        on
+    })
+}
+
+/// The fewest lists a streamed part has (but the last): a part is its own
+/// host submission, so many tiny ones would cost more than they save.
+/// A quarter of the batch, at least 4 (`LARP_STREAM_SUBMIT_LEAST`).
+pub(crate) fn stream_least(lists: usize) -> usize {
+    static LEAST: OnceLock<Option<usize>> = OnceLock::new();
+    let set = *LEAST.get_or_init(|| {
+        std::env::var("LARP_STREAM_SUBMIT_LEAST").ok().and_then(|v| v.trim().parse().ok()).filter(|&n| n > 0)
+    });
+    set.unwrap_or((lists / 4).max(4))
+}
+
+/// [`submitted`] for a submission sent in parts: the batch is closed and
+/// marked as in [`submitted`], then translated front first, and `send` is
+/// given each finished front part of at least `least` lists (the lists of
+/// ours, in order) while the rest is still being translated, and at the
+/// end what remains. Together the parts are exactly what [`submitted`]
+/// returns, in the same order.
+///
+/// While the front is still queued the calling thread translates it;
+/// while a worker has it, the calling thread helps with a later list of
+/// the batch, else waits for the front.
+pub(crate) fn submitted_streaming(lists: &[This], least: usize, mut send: impl FnMut(&[This])) {
+    let t0 = std::time::Instant::now();
+    let threshold = trace_us();
+    let prioritize = early_priority();
+    let demand_boost = priority_mode() == PriorityMode::Demand;
+    let mut priority = None;
+    let mut slots: Vec<Result<This, Arc<Recording>>> = Vec::with_capacity(lists.len());
+    if prioritize && lists.len() > 1 {
+        for &l in lists {
+            if is_front(l)
+                && let Some(r) = &locked_front(l).recording
+                && !r.done()
+            {
+                priority.get_or_insert_with(Submission::begin);
+                r.required.store(true, Release);
+            }
+        }
+    }
+    for &l in lists {
+        if !is_front(l) {
+            slots.push(Ok(l));
+            continue;
+        }
+        let mut front = locked_front(l);
+        if prioritize && let Some(r) = &front.recording && !r.done() {
+            priority.get_or_insert_with(Submission::begin);
+            r.required.store(true, Release);
+        }
+        front.close();
+        front.submitted = true;
+        if let Some(recording) = front.recording.clone() {
+            slots.push(Err(recording));
+        }
+    }
+    // Queued ones go to the front of the workers' queue in batch order.
+    let mut pending: Vec<Arc<Recording>> =
+        slots.iter().filter_map(|s| s.as_ref().err()).filter(|r| !r.done()).cloned().collect();
+    let incomplete = pending.len();
+    let (first, wake) = promote_pending(&mut pending, &READY, false);
+    wake_workers(wake);
+    if let Some(rec) = first {
+        rec.run_guarded();
+    }
+    let finished = |slot: &Result<This, Arc<Recording>>| slot.as_ref().map_or_else(|r| r.done(), |_| true);
+    let resolve = |part: &[Result<This, Arc<Recording>>]| -> Vec<This> {
+        part.iter()
+            .filter_map(|slot| match slot {
+                Ok(l) => Some(*l),
+                Err(r) => Some(r.back()).filter(|b| !b.is_null()),
+            })
+            .collect()
+    };
+    let (mut sent, mut parts, mut sending) = (0, 0usize, std::time::Duration::ZERO);
+    let mut first_part_us = None;
+    loop {
+        let mut end = sent;
+        while end < slots.len() && finished(&slots[end]) {
+            end += 1;
+        }
+        if end == slots.len() {
+            break;
+        }
+        if end - sent >= least {
+            let part = resolve(&slots[sent..end]);
+            first_part_us.get_or_insert(t0.elapsed().as_micros() as u64);
+            let began = std::time::Instant::now();
+            send(&part);
+            sending += began.elapsed();
+            (sent, parts) = (end, parts + 1);
+        }
+        let Err(front) = &slots[end] else { unreachable!("a list not written down is finished") };
+        // The front if it is still queued, else a later list of the batch
+        // no worker has taken, else wait for the front.
+        let helped = std::iter::once(front)
+            .chain(slots[end + 1..].iter().filter_map(|s| s.as_ref().err()))
+            .find(|r| !r.done() && r.claim())
+            .cloned();
+        if let Some(rec) = helped {
+            rec.run_guarded();
+            continue;
+        }
+        if demand_boost {
+            boost_owner(front, false);
+        }
+        let inner = held(&front.inner);
+        if !front.done() {
+            front.wait_for_change(inner, true, std::time::Duration::from_millis(5));
+        }
+    }
+    drop(priority);
+    let waited_us = t0.elapsed().saturating_sub(sending).as_micros() as u64;
+    if sent < slots.len() {
+        let part = resolve(&slots[sent..]);
+        send(&part);
+        parts += 1;
+    }
+    crate::host::note_hitch_us(crate::host::HITCH_THIN_WAIT, waited_us);
+    if threshold != 0 && waited_us >= threshold {
+        tracing::info!(
+            waited_us,
+            first_part_us = first_part_us.unwrap_or(waited_us),
+            parts,
+            incomplete,
+            lists = lists.len(),
+            "deferred lists: streamed submission time on the calling thread (the first part sent after first_part_us)"
+        );
+    }
+}
+
 /// Before the title rewrites a global block's table (once a frame): while the
 /// returned guard lives, each persistent table this thread writes is kept from
 /// the draws being translated, from its first write on ([`table_writing`]).
@@ -3277,6 +3421,66 @@ mod scheduler_tests {
             [direct_ptr, back_ptr, std::ptr::null(), back_ptr]
         );
         assert!(submitted(&[gap]).is_empty());
+    }
+
+    /// A title list written down whose recording went to `back`, done or not.
+    fn written_down(back: This, done: bool) -> (Box<List>, Arc<Recording>) {
+        let mut list = super::upload_tests::closed_list();
+        list.object = Object::new(&THIN_FUNCTIONS);
+        let recording = job(false);
+        recording.back_ptr.store(back as usize, Release);
+        recording.done.store(done, Release);
+        list.thin.get_mut().unwrap().recording = Some(recording.clone());
+        (list, recording)
+    }
+
+    #[test]
+    fn streamed_parts_join_to_what_submitted_returns() {
+        let direct = super::upload_tests::closed_list();
+        let direct_ptr: This = (&raw const *direct).cast();
+        let back = super::upload_tests::closed_list();
+        let back_ptr: This = (&raw const *back).cast();
+        let (mut missing, _) = written_down(std::ptr::null(), true);
+        let (mut translated, _) = written_down(back_ptr, true);
+        let gap: This = (&raw mut *missing).cast_const().cast();
+        let front: This = (&raw mut *translated).cast_const().cast();
+        let batch = [gap, direct_ptr, front, gap, std::ptr::null(), front];
+        let mut parts = Vec::new();
+        submitted_streaming(&batch, 1, |part| parts.push(part.to_vec()));
+        // All translated already: one part, exactly the whole call's lists.
+        assert_eq!(parts, [submitted(&batch)]);
+        parts.clear();
+        submitted_streaming(&[gap], 1, |part| parts.push(part.to_vec()));
+        assert_eq!(parts, [Vec::<This>::new()], "an empty call still ends the submission");
+    }
+
+    #[test]
+    fn a_late_list_sends_the_finished_front_first() {
+        let lists: Vec<Box<List>> = (0..3).map(|_| super::upload_tests::closed_list()).collect();
+        let backs: Vec<This> = lists.iter().map(|l| (&raw const **l).cast()).collect();
+        let (mut a, _) = written_down(backs[0], true);
+        let (mut b, late) = written_down(backs[1], false);
+        let (mut c, _) = written_down(backs[2], true);
+        let batch: Vec<This> = [&mut a, &mut b, &mut c].into_iter().map(|l| (&raw mut **l).cast_const().cast()).collect();
+        let finisher = std::thread::spawn({
+            let late = late.clone();
+            move || {
+                std::thread::sleep(std::time::Duration::from_millis(30));
+                late.done.store(true, Release);
+                late.moved.notify_all();
+            }
+        });
+        let mut parts = Vec::new();
+        submitted_streaming(&batch, 1, |part| parts.push(part.to_vec()));
+        finisher.join().unwrap();
+        assert_eq!(parts, [vec![backs[0]], vec![backs[1], backs[2]]]);
+    }
+
+    #[test]
+    fn streamed_parts_are_a_quarter_of_the_batch_at_least_four() {
+        assert_eq!(stream_least(8), 4);
+        assert_eq!(stream_least(32), 8);
+        assert_eq!(stream_least(100), 25);
     }
 
     #[test]
