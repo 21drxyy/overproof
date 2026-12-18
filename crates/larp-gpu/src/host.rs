@@ -17732,6 +17732,7 @@ impl Meter {
                 making = crate::pipeline::making(),
             );
             crate::cardzones::report();
+            crate::draw::cache_report(frames);
             if let Some(report) = ON_EVERY_REPORT.get() {
                 report();
             }
