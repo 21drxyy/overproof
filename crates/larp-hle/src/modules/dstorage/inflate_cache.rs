@@ -778,7 +778,7 @@ pub(super) mod tests {
         let mut bytes = Vec::with_capacity(budget);
         bytes.push(7);
         let decoded = Arc::new(bytes);
-        insert_and_collect(&bucket, key(9000), &decoded, budget, &mut retired);
+        insert_and_collect(&bucket, key(MAX_ENTRIES as u64), &decoded, budget, &mut retired);
         assert_eq!(retired.len(), MAX_ENTRIES);
         assert_eq!(Arc::strong_count(&retired[0]), 1);
         assert!(weak.iter().all(|w| w.upgrade().is_some()));
@@ -793,9 +793,9 @@ pub(super) mod tests {
         drop(active);
         assert!(weak.iter().all(|w| w.upgrade().is_none()));
         // A duplicate cannot evict the winner, even with a full budget.
-        insert_and_collect(&bucket, key(9000), &Arc::new(vec![9; 8]), budget, &mut retired);
+        insert_and_collect(&bucket, key(MAX_ENTRIES as u64), &Arc::new(vec![9; 8]), budget, &mut retired);
         assert!(retired.is_empty());
-        assert!(Arc::ptr_eq(&bucket.lock().unwrap().get(&key(9000)).unwrap(), &decoded));
+        assert!(Arc::ptr_eq(&bucket.lock().unwrap().get(&key(MAX_ENTRIES as u64)).unwrap(), &decoded));
     }
 
     #[test]
