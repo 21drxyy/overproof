@@ -86,6 +86,16 @@ pub mod fence;
 pub mod frame;
 pub mod hdr;
 pub mod holdfps;
+
+/// The PC's physical memory in bytes, `None` if Windows does not say.
+/// Allocates nothing, so it can run before the allocator is set up.
+#[cfg(windows)]
+pub fn physical_memory_bytes() -> Option<u64> {
+    use windows_sys::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
+    let mut m = MEMORYSTATUSEX { dwLength: size_of::<MEMORYSTATUSEX>() as u32, ..Default::default() };
+    // SAFETY: dwLength names the size of the structure the call fills in.
+    (unsafe { GlobalMemoryStatusEx(&mut m) } != 0).then_some(m.ullTotalPhys)
+}
 mod finals;
 pub mod cardzones;
 mod fillclose;

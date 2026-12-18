@@ -60,15 +60,33 @@ unsafe extern "C" {
     fn mi_option_set_default(option: i32, value: std::ffi::c_long);
 }
 
-/// Sets mimalloc's defaults (DarlingLucia / MiniXS tuning above). Defaults
-/// only: a `MIMALLOC_PURGE_DELAY` / `MIMALLOC_PAGE_COMMIT_ON_DEMAND`
-/// environment variable marks its option initialised and still wins.
+/// PCs with at least this much memory (32 GB sticks report a little
+/// under 32 GiB) keep the allocator's freed pages: on them the low-spec
+/// preset only trades commit they have plenty of for page faults, giving
+/// pages back to Windows after 200 ms and committing them again one by one,
+/// and every fault costs more where Windows runs on its hypervisor.
+#[cfg(windows)]
+const ROOMY_MEMORY: u64 = 30 << 30;
+
+/// mimalloc's purge delay (ms) and commit-on-demand for a PC with
+/// `memory` bytes: the low-spec preset (200 ms, on demand) below
+/// [`ROOMY_MEMORY`], else freed pages kept 10 s and pages committed whole.
+#[cfg(windows)]
+fn allocator_defaults(memory: Option<u64>) -> (std::ffi::c_long, std::ffi::c_long) {
+    if memory.is_some_and(|m| m >= ROOMY_MEMORY) { (10_000, 0) } else { (200, 1) }
+}
+
+/// Sets mimalloc's defaults (DarlingLucia / MiniXS tuning above, kept for
+/// PCs with less memory). Defaults only: a `MIMALLOC_PURGE_DELAY` /
+/// `MIMALLOC_PAGE_COMMIT_ON_DEMAND` environment variable marks its option
+/// initialised and still wins.
 #[cfg(windows)]
 fn tune_allocator() {
+    let (purge_ms, on_demand) = allocator_defaults(larp_gpu::physical_memory_bytes());
     // SAFETY: writes mimalloc's option table for valid v3 option ids only.
     unsafe {
-        mi_option_set_default(MI_OPTION_PURGE_DELAY, 200);
-        mi_option_set_default(MI_OPTION_PAGE_COMMIT_ON_DEMAND, 1);
+        mi_option_set_default(MI_OPTION_PURGE_DELAY, purge_ms);
+        mi_option_set_default(MI_OPTION_PAGE_COMMIT_ON_DEMAND, on_demand);
     }
 }
 
@@ -438,6 +456,17 @@ pub(crate) fn default_paths(paths: Vec<PathBuf>) -> Result<Vec<PathBuf>> {
 mod tests {
     use super::*;
     use clap::error::ErrorKind;
+
+    #[cfg(windows)]
+    #[test]
+    fn large_memory_pcs_keep_the_allocators_freed_pages() {
+        // A 64 GB PC (reports about 63.9 GiB) and a 32 GB one keep them.
+        assert_eq!(allocator_defaults(Some(68_634_574_848)), (10_000, 0));
+        assert_eq!(allocator_defaults(Some(34_225_520_640)), (10_000, 0));
+        // 16 GB, and a PC that does not say, keep the low-spec preset.
+        assert_eq!(allocator_defaults(Some(17_112_760_320)), (200, 1));
+        assert_eq!(allocator_defaults(None), (200, 1));
+    }
 
     #[test]
     fn digest_flags_are_paired() {
