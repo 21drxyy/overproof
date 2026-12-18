@@ -97,6 +97,9 @@ pub enum Target {
     /// (`larp_gpu::overlay::advisor::Mode`): 0 off, 1 auto (problems only,
     /// default), 2 always.
     PerfAlerts,
+    /// Hold my fps (`larp_gpu::holdfps`): the frame rate the draw distance
+    /// is lowered to hold; 0 off.
+    HoldFps,
     /// How strong one of the pad's sticks is (`larp_hle` `gameinput::sticks`).
     StickSensitivity(Stick),
     /// How one of the pad's sticks answers small moves: 0 linear, 1 quadratic.
@@ -138,6 +141,7 @@ impl Target {
             Target::HdrPaperWhite => Some("150"),
             Target::RainFix => Some("launcher"),
             Target::PerfAlerts => Some("auto"),
+            Target::HoldFps => Some("off"),
             Target::StickCurve(_) => Some("linear"),
             Target::DrawScale
             | Target::CrowdDensity
@@ -176,6 +180,7 @@ impl Target {
             | Target::PanelScale
             | Target::RainFix
             | Target::PerfAlerts
+            | Target::HoldFps
             | Target::StickSensitivity(_)
             | Target::StickCurve(_) => false,
         }
@@ -391,6 +396,9 @@ const PANEL_SCALES: &[Choice] = &[
     c("150%", 1.50),
     c("200%", 2.0),
 ];
+
+/// `hold_fps`: off, or the frame rates it can hold.
+const HOLD_FPS: &[Choice] = &[c("off", 0.0), c("30", 30.0), c("40", 40.0), c("45", 45.0), c("50", 50.0), c("60", 60.0)];
 
 /// `perf_alerts`, in the order the launcher and F10 offer them.
 const PERF_ALERTS: &[Choice] = &[c("auto", 1.0), c("always", 2.0), c("off", 0.0)];
@@ -811,6 +819,16 @@ pub const SETTINGS: &[Setting] = &[
         env: Some("LARP_HEAT_HAZE"),
     },
     Setting {
+        key: "hold_fps",
+        page: Page::Picture,
+        label: "Hold my FPS",
+        about: "Thins crowds and traffic, then the draw distance, live when FPS drops under this target, and restores them when there is room.",
+        target: Target::HoldFps,
+        choices: HOLD_FPS,
+        when: When::Now,
+        env: None,
+    },
+    Setting {
         key: "draw_scale",
         page: Page::Picture,
         label: "Draw distance scale",
@@ -1225,6 +1243,21 @@ mod tests {
             assert_eq!(choice.text, format!("{percent}%"));
             assert_eq!(choice.value, f64::from(percent) / 100.0);
         }
+    }
+
+    #[test]
+    fn hold_fps_is_a_live_settings_only_option_above_the_draw_distance() {
+        let def = SETTINGS.iter().find(|s| s.key == "hold_fps").unwrap();
+        assert_eq!(def.page, Page::Picture);
+        assert_eq!(def.target, Target::HoldFps);
+        assert_eq!(def.target.layer_default(), Some("off"));
+        assert_eq!(def.when, When::Now);
+        assert!(!def.target.in_block() && !def.at_launch() && !def.ini_only());
+        assert!(def.label.len() < 32 && lines(def.about, 74) <= 2, "{}", def.about);
+        let values: Vec<f64> = def.choices.iter().map(|c| c.value).collect();
+        assert_eq!(values, [0.0, 30.0, 40.0, 45.0, 50.0, 60.0]);
+        let at = |key| SETTINGS.iter().position(|s| s.key == key).unwrap();
+        assert_eq!(at("hold_fps") + 1, at("draw_scale"));
     }
 
     #[test]

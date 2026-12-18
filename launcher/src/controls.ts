@@ -514,7 +514,7 @@ export const postfxFields: string[] = [
 ]
 
 /** World detail & population: lower to cut CPU load in the city (applied live). */
-export const worldFields: string[] = ['texture_detail', 'draw_scale', 'crowd_density', 'traffic_density']
+export const worldFields: string[] = ['texture_detail', 'hold_fps', 'draw_scale', 'crowd_density', 'traffic_density']
 
 /** Dedicated Upscaling & Frame Gen tab fields. */
 export const upscalingTabFields: string[] = [
@@ -591,6 +591,7 @@ export const friendlyDescriptions: Record<string, string> = {
   aim_vignette: 'Darkens corners when aiming or driving fast.',
   dark_edges: 'Turn back on if you see blocky edges.',
   heat_haze: 'Adds a shimmer above hot surfaces.',
+  hold_fps: 'Keeps FPS near a target: fewer pedestrians and cars first, then a shorter draw distance. Never above your settings.',
   draw_scale: 'Lower this to show fewer distant objects and improve FPS.',
   crowd_density: 'Fewer pedestrians can improve FPS in busy areas.',
   traffic_density: 'Fewer vehicles can improve FPS in busy areas.',
@@ -658,6 +659,14 @@ export const segmentedTitleControls: Record<string, SegmentedOption[]> = {
     { value: '20', label: '20' },
     { value: '30', label: '30' },
     { value: '40', label: '40' },
+    { value: '60', label: '60' },
+  ],
+  hold_fps: [
+    { value: 'off', label: 'Off', matches: ['default', 'off'] },
+    { value: '30', label: '30' },
+    { value: '40', label: '40' },
+    { value: '45', label: '45' },
+    { value: '50', label: '50' },
     { value: '60', label: '60' },
   ],
   perf_alerts: [

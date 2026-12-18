@@ -943,6 +943,10 @@ fn run() {
         let presented = frames.saturating_sub(last.1);
         let seconds = now.duration_since(last.0).as_secs_f32();
         last = (now, frames);
+        let fps = (presented > 0 && seconds > 0.0).then(|| presented as f32 / seconds);
+        if std::panic::catch_unwind(|| crate::holdfps::observe(fps)).is_err() {
+            tracing::warn!("hold my fps: a sample panicked");
+        }
         let result = std::panic::catch_unwind(|| {
             if presented == 0 {
                 // Nothing presented: nothing to draw on, nothing queried.
