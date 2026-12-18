@@ -3352,6 +3352,21 @@ pub(crate) fn thin_submitted(lists: &[This]) -> Vec<This> {
     thin::submitted(lists)
 }
 
+/// The fewest lists a submission has to be sent in parts.
+const STREAM_LISTS: usize = 8;
+
+/// Whether a title queue's submission of `lists` is sent in parts as they
+/// are translated (`LARP_STREAM_SUBMIT`, [`thin_submitted_streaming`]).
+pub(crate) fn thin_streams(lists: &[This]) -> bool {
+    lists.len() >= STREAM_LISTS && thin::stream_on()
+}
+
+/// [`thin_submitted`] in parts: `send` gets each translated front part,
+/// in order, while the rest is translated.
+pub(crate) fn thin_submitted_streaming(lists: &[This], send: impl FnMut(&[This])) {
+    thin::submitted_streaming(lists, thin::stream_least(lists.len()), send);
+}
+
 /// Before the title rewrites a global block's table (the caller lets one
 /// rewrite run at a time): while the returned guard lives, the persistent
 /// tables this thread writes are kept from draws being translated (none unless
