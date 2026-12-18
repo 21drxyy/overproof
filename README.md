@@ -4,7 +4,16 @@ Overproof is a fork of [VODKA](https://github.com/skuza-oss/vodka), an Xbox Seri
 
 **This repository contains no original game files, game code, game assets, saves, caches or proprietary SDK binaries.** Supply your own copy of the Xbox Series title. The project is independent of the game's developer and publisher.
 
-> **Status:** in development, based on VODKA 0.7.7. There is no Overproof release yet; until there is, use VODKA's releases.
+> **Status:** 0.1.0, the first release, based on VODKA 0.7.7. Early software: expect rough edges, and report what you find.
+
+## Install
+
+1. Download `Overproof-Setup.exe` from the [latest release](https://github.com/21drxyy/overproof/releases/latest) and run it. It installs for your user only, with optional desktop and Start menu shortcuts. Windows SmartScreen may warn about an unknown publisher, because the installer is not code-signed: choose **More info → Run anyway**.
+2. Open Overproof, then **Settings → Folders → Game folder**: the folder of your own copy of the game.
+3. **System:** install the runtimes it lists (the Direct3D 12 Agility SDK, DLSS and the others).
+4. Press **Play**. The first start prepares the game's shaders and pipelines, which takes a while once; later starts are quick.
+
+Coming from VODKA? You can point **Settings → Folders** at VODKA's data and cache folders to keep your saves and skip shader preparation.
 
 ## What Overproof changes
 
